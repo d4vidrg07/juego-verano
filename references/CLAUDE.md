@@ -13,3 +13,9 @@
 ## Git
 - Commits en español, cortos y descriptivos.
 - No añadir líneas Co-Authored-By ni enlaces de sesión en commits ni pull requests. El autor es d4vidrg07.
+
+- ## Alcance del primer prototipo
+- Zona: estación de tren junto al mar (ver `referencias/`).
+- El personaje solo camina, no corre ni salta (el ritmo de pasos debe cuadrar con el sonido).
+- Interacción con la máquina expendedora: al acercarse aparece un aviso ("E: comprar lata"); al pulsar, el personaje compra una lata y suena `audio/sfx/opening_soda_cane.mp3`.
+- Sin objetivos ni historia de momento: solo pasear.
