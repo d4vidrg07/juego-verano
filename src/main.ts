@@ -100,10 +100,14 @@ let started = false;
 hud.start.addEventListener('click', () => {
   started = true; hud.start.style.display = 'none';
   audio.start();
-  canvas.requestPointerLock?.();
+  lockPointer();
   hud.toast('Región 1 — Costa de Shonan', 3000);
 });
-canvas.addEventListener('click', () => { if (started && !ferryOpen && !hud.albumOpen) canvas.requestPointerLock?.(); });
+canvas.addEventListener('click', () => { if (started && !ferryOpen && !hud.albumOpen) lockPointer(); });
+function lockPointer() {
+  // El ratón puede no bloquearse (iframe o navegador): se sigue pudiendo girar arrastrando
+  try { const r = canvas.requestPointerLock?.() as unknown as Promise<void> | undefined; r?.catch?.(() => {}); } catch { /* sin pointer lock */ }
+}
 
 function capturePostcard() {
   const pc = interactions.matchPostcard(region, camera, player.position);
