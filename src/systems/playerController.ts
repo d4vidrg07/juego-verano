@@ -172,7 +172,7 @@ function buildCharacter() {
   const lam = (c: string, map?: THREE.Texture, flat = false) => new THREE.MeshLambertMaterial({ color: c, map: map ?? null, flatShading: flat });
   const skin = lam('#f3c6a0'), shirt = lam('#ffffff', shirtTexture()), sleeve = lam('#ffffff', sleeveTexture());
   const shorts = new THREE.MeshLambertMaterial({ color: '#ffffff', map: shortsTexture(), side: THREE.DoubleSide }),
-    shortsLeg = new THREE.MeshLambertMaterial({ color: '#ffffff', map: shortsLegTexture(), side: THREE.DoubleSide }), hair = lam('#5a3420', undefined, true), hairHi = lam('#7a4a2a', undefined, true);
+    shortsLeg = new THREE.MeshLambertMaterial({ color: '#ffffff', map: shortsLegTexture(), side: THREE.DoubleSide }), hair = lam('#5a3420', undefined, true), hairHi = lam('#7a4a2a', undefined, true), hairSoft = lam('#ffffff', hairTexture());
   const shoe = lam('#ffffff', shoeTexture()), sole = lam('#f6f6f2'), soleLine = lam('#c8202a'), sock = lam('#f8f8f8'), band = lam('#f2f6fa');
   const mk = (geo: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, y, z); mesh.castShadow = false; mesh.receiveShadow = true; parent.add(mesh); return mesh;
@@ -235,21 +235,18 @@ function buildCharacter() {
   const chin = mk(new THREE.SphereGeometry(0.12, 12, 8), skin, head, 0, 0.16, 0.09); chin.scale.set(1.15, 0.7, 0.9);
   for (const s of [-1, 1]) mk(new THREE.SphereGeometry(0.045, 8, 6), skin, head, 0.225 * s, 0.25, -0.01).scale.set(0.5, 1, 0.8); // orejas
   /* ---- pelo: casquete facetado + mechones angulares superpuestos ---- */
-  const cap = mk(new THREE.IcosahedronGeometry(0.245, 1), hair, head, 0, 0.31, -0.035);
+  const cap = mk(new THREE.SphereGeometry(0.245, 18, 12), hairSoft, head, 0, 0.31, -0.035);
   cap.scale.set(1.0, 0.9, 1.03);
   // coronilla: tapa la parte alta de la cabeza que asomaba entre los mechones
-  const crown = mk(new THREE.IcosahedronGeometry(0.17, 1), hair, head, 0, 0.43, 0.0); crown.scale.set(1.15, 0.85, 1.15);
+  const crown = mk(new THREE.SphereGeometry(0.17, 14, 10), hairSoft, head, 0, 0.43, 0.0); crown.scale.set(1.15, 0.85, 1.15);
   // nuca cubierta de pelo
-  const nape = mk(new THREE.IcosahedronGeometry(0.2, 1), hair, head, 0, 0.24, -0.075); nape.scale.set(1.12, 0.95, 0.95);
+  const nape = mk(new THREE.SphereGeometry(0.2, 14, 10), hairSoft, head, 0, 0.24, -0.075); nape.scale.set(1.12, 0.95, 0.95);
   const strand = (len: number, w: number) => {
     // mechón de 4 caras aplanado (como en los modelos de la época)
     const g = new THREE.ConeGeometry(w * 0.8, len * 0.72, 4, 1); g.translate(0, len * 0.36, 0); g.scale(1, 1, 0.42); return g;
   };
   const strands: [number, number, number, number, number, number, number, number][] = [
     // x, y, z, rotX, rotY, rotZ, largo, ancho
-    [0, 0.5, -0.06, -1.05, 0, 0, 0.3, 0.09], [0.11, 0.48, -0.08, -1.0, 0.2, -0.55, 0.28, 0.085], [-0.11, 0.48, -0.08, -1.0, -0.2, 0.55, 0.28, 0.085],
-    [0.19, 0.38, -0.1, -1.3, 0.3, -1.0, 0.25, 0.08], [-0.19, 0.38, -0.1, -1.3, -0.3, 1.0, 0.25, 0.08], [0, 0.4, -0.2, -1.7, 0, 0, 0.28, 0.09],
-    [0.11, 0.28, -0.22, -2.1, 0.2, -0.45, 0.22, 0.075], [-0.11, 0.28, -0.22, -2.1, -0.2, 0.45, 0.22, 0.075], [0, 0.2, -0.22, -2.6, 0, 0, 0.18, 0.07],
     [0.2, 0.24, -0.01, -0.2, 0, -2.6, 0.12, 0.055], [-0.2, 0.24, -0.01, -0.2, 0, 2.6, 0.12, 0.055], // patillas
     // flequillo hacia delante y abajo, en capas
     // flequillo: mechones que caen sobre la frente, de lado a lado
@@ -257,11 +254,34 @@ function buildCharacter() {
     [0.17, 0.46, 0.1, 2.55, 0, 0.7, 0.22, 0.07], [-0.17, 0.46, 0.1, 2.55, 0, -0.7, 0.22, 0.07],
     [0.05, 0.56, 0.0, -0.3, 0, -0.2, 0.18, 0.07], [-0.06, 0.56, -0.01, -0.35, 0, 0.3, 0.17, 0.07],
   ];
+  // Capas de mechones hacia atrás, superpuestas como tejas (de arriba a la nuca)
+  const rows: [number, number, number, number, number][] = [[0.52, -0.02, -1.0, 0.3, 3], [0.44, -0.14, -1.45, 0.3, 5], [0.33, -0.2, -1.95, 0.26, 5], [0.22, -0.2, -2.45, 0.2, 4]];
+  for (const [y, z, rx, len, n] of rows) for (let k = 0; k < n; k++) {
+    const t = n === 1 ? 0 : k / (n - 1) - 0.5;
+    strands.push([t * 0.34, y, z + Math.abs(t) * 0.06, rx, t * 0.5, -t * 1.5, len * (1 - Math.abs(t) * 0.35), 0.09]);
+  }
   strands.forEach(([x, y, z, rx, ry, rz, len, w], i) => {
     const m = mk(strand(len, w), i % 4 === 0 ? hairHi : hair, head, x, y, z);
     m.rotation.set(rx, ry, rz, 'YXZ');
   });
   return { root, body, legs, arms, head, torso, shins, forearms };
+}
+
+function hairTexture() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#5a3420'; g.fillRect(0, 0, 128, 128);
+  // brillo anular (anillo de luz típico del pelo pintado)
+  const gr = g.createLinearGradient(0, 18, 0, 52);
+  gr.addColorStop(0, 'rgba(160,100,60,0)'); gr.addColorStop(0.5, 'rgba(170,112,66,0.85)'); gr.addColorStop(1, 'rgba(160,100,60,0)');
+  g.fillStyle = gr; g.fillRect(0, 18, 128, 34);
+  for (let i = 0; i < 70; i++) {
+    const x = (i * 37) % 128 + Math.sin(i) * 3;
+    g.strokeStyle = i % 3 ? 'rgba(40,20,10,0.45)' : 'rgba(150,95,55,0.5)'; g.lineWidth = 1 + (i % 2);
+    g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 4, 64, x - 2, 128); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
+  return t;
 }
 
 export class PlayerController {
