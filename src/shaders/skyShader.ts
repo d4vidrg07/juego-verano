@@ -79,21 +79,29 @@ function paintCumulus(seed: number, w = 512, h = 320) {
   const base = h * 0.84;
   type P = { x: number; y: number; r: number };
   const puffs: P[] = [];
-  const n = 18 + Math.floor(rnd() * 8);
+  const n = 30 + Math.floor(rnd() * 10);
   const peak = 0.3 + rnd() * 0.4; // posición de la torre principal
   const towerH = 0.35 + rnd() * 0.3;
   for (let i = 0; i < n; i++) {
     const x = w * (0.14 + 0.72 * rnd());
     const dx = Math.abs(x / w - peak) / 0.55;
     const tower = Math.max(0, 1 - dx);
-    const r = h * (0.09 + 0.2 * rnd() * (0.35 + tower));
-    const y = base - r * 0.5 - rnd() * h * towerH * tower * 1.4;
-    puffs.push({ x, y, r });
+    const r = h * (0.07 + 0.17 * rnd() * (0.35 + tower));
+    const y = Math.max(r * 1.08 + 3, base - r * 0.5 - rnd() * h * towerH * tower * 1.4);
+    puffs.push({ x: Math.min(w - r - 3, Math.max(r + 3, x)), y, r });
   }
   // Fila de base: bolas bajas que forman la panza plana
   for (let x = w * 0.12; x < w * 0.88; x += h * 0.11) {
     const r = h * (0.08 + rnd() * 0.06);
-    puffs.push({ x: x + rnd() * 12, y: base - r * 0.55, r });
+    puffs.push({ x: Math.min(w - r - 3, Math.max(r + 3, x + rnd() * 12)), y: base - r * 0.55, r });
+  }
+  // Rizos pequeños en el contorno superior (coliflor)
+  const big = puffs.slice();
+  for (const p of big) for (let k = 0; k < 3; k++) {
+    const a = -Math.PI * (0.15 + rnd() * 0.7);
+    const r = p.r * (0.3 + rnd() * 0.25);
+    const x = p.x + Math.cos(a) * p.r * 0.85, y = p.y + Math.sin(a) * p.r * 0.85;
+    if (y - r > 3 && x - r > 3 && x + r < w - 3) puffs.push({ x, y, r });
   }
   puffs.sort((a, b) => a.y - b.y); // arriba (detrás) primero, abajo (delante) encima
   // 1) Silueta con sombra azulada (todas las bolas, algo mayores)

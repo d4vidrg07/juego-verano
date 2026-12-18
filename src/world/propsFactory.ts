@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Tex, Painted } from '../textures/proceduralTextures';
+import { Tex, Painted, makeTex } from '../textures/proceduralTextures';
 import { RegionModule } from './regionManager';
 import { Surface, rectCollider } from './worldTypes';
 
@@ -344,20 +344,95 @@ export function loneFigure(b: Builder, x: number, y: number, z: number, ry: numb
 }
 
 /** Ferry de dos cubiertas verde y blanco. */
+function hullShape(w: number, len: number, k = 1) {
+  // Contorno visto desde arriba: popa redondeada, costados rectos y proa afilada
+  const hw = w / 2 * k, s = -len / 2 * k, bowStart = len * 0.18 * k, tip = len / 2 * k;
+  const sh = new THREE.Shape();
+  sh.moveTo(-hw + 0.6 * k, s);
+  sh.lineTo(hw - 0.6 * k, s);
+  sh.quadraticCurveTo(hw, s, hw, s + 0.6 * k);
+  sh.lineTo(hw, bowStart);
+  sh.bezierCurveTo(hw, bowStart + (tip - bowStart) * 0.55, hw * 0.35, tip - 0.4 * k, 0, tip);
+  sh.bezierCurveTo(-hw * 0.35, tip - 0.4 * k, -hw, bowStart + (tip - bowStart) * 0.55, -hw, bowStart);
+  sh.lineTo(-hw, s + 0.6 * k);
+  sh.quadraticCurveTo(-hw, s, -hw + 0.6 * k, s);
+  return sh;
+}
+function hullLayer(w: number, len: number, k: number, y0: number, h: number) {
+  const g = new THREE.ExtrudeGeometry(hullShape(w, len, k), { depth: h, bevelEnabled: false, curveSegments: 10 });
+  g.rotateX(-Math.PI / 2); // la extrusión pasa a ser vertical (+Y); la forma (x, y) → (x, -z)
+  g.rotateY(Math.PI);      // proa hacia +Z
+  g.translate(0, y0, 0);
+  return g;
+}
+function ferryWindowTex(key: string, wall: string, glass: string) {
+  return makeTex('ferryWin' + key, 128, 64, (g, w, h) => {
+    g.fillStyle = wall; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(0,0,0,0.06)'; g.fillRect(0, h * 0.78, w, h * 0.22);
+    for (let i = 0; i < 2; i++) {
+      const x = 10 + i * 64, y = 16, ww = 44, hh = 26;
+      const gr = g.createLinearGradient(0, y, 0, y + hh);
+      gr.addColorStop(0, '#d8f0ff'); gr.addColorStop(0.35, glass); gr.addColorStop(1, '#0d2a52');
+      g.fillStyle = '#9aa4ae'; g.beginPath(); g.roundRect(x - 2, y - 2, ww + 4, hh + 4, 8); g.fill();
+      g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, ww, hh, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 8, y + hh - 6); g.lineTo(x + 20, y + 5); g.stroke();
+    }
+  });
+}
+/** UV de cabina: ventanas repetidas a lo largo y una sola fila en altura. */
+function cabinUV(g: THREE.BoxGeometry, w: number, d: number, tile: number) {
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  const lens = [d, d, w, w, w, w];
+  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) {
+    const i = f * 4 + k;
+    if (f === 2 || f === 3) uv.setXY(i, 0.02, 0.9); // techo/suelo: pared lisa
+    else uv.setX(i, uv.getX(i) * Math.max(1, Math.round(lens[f] / tile)));
+  }
+  uv.needsUpdate = true;
+}
 export function ferry(b: Builder, x: number, y: number, z: number, ry: number) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; b.parent.add(g);
-  const green = b.col('#2d8a4e'), white = b.col('#f4f6f8'), dark = b.col('#2b3440');
-  const hull = new THREE.BoxGeometry(5.2, 2, 18); hull.translate(0, 0.4, 0);
-  b.mesh(hull, green, 0, 0, 0, 0, g);
-  b.box(5.4, 0.3, 18.2, white, 0, 1.35, 0, 0, g);
-  b.box(4.6, 1.8, 13, white, 0, 1.6, -1, 0, g);
-  b.box(4.65, 0.5, 13.05, dark, 0, 2.4, -1, 0, g);
-  b.box(3.8, 1.5, 8, white, 0, 3.4, -2, 0, g);
-  b.box(3.85, 0.45, 8.05, dark, 0, 4.0, -2, 0, g);
-  b.box(4.8, 0.15, 9, green, 0, 4.9, -2, 0, g);
-  b.cyl(0.4, 0.45, 1.4, b.col('#e33b2a'), 0, 4.9, -4.5, 8, g);
-  const bow = new THREE.ConeGeometry(2.6, 3, 4, 1); bow.rotateX(Math.PI / 2); bow.rotateZ(Math.PI / 4); bow.scale(1, 0.55, 1); bow.translate(0, 0.9, 10.4);
-  b.mesh(bow, green, 0, 0, 0, 0, g);
+  const W = 5.8, L = 21;
+  const green = b.col('#25905a'), white = b.col('#f6f7f8'), red = b.col('#b8322a'), dark = b.col('#2b3440');
+  b.mesh(hullLayer(W, L, 0.97, -1.2, 1.0), red, 0, 0, 0, 0, g);
+  b.mesh(hullLayer(W, L, 1, -0.2, 1.6), green, 0, 0, 0, 0, g);
+  b.mesh(hullLayer(W, L, 1.015, 1.4, 0.32), white, 0, 0, 0, 0, g);
+  b.mesh(hullLayer(W, L, 0.985, 1.72, 0.06), b.col('#b9a07a'), 0, 0, 0, 0, g); // cubierta de madera
+  // Superestructura: dos pisos con ventanas redondeadas y franja oscura
+  const win1 = b.tex(ferryWindowTex('a', '#f6f7f8', '#2f6fb8'));
+  const c1 = new THREE.BoxGeometry(4.6, 1.9, 12); c1.translate(0, 0.95, 0); cabinUV(c1, 4.6, 12, 2.4);
+  b.mesh(c1, win1, 0, 1.78, -1.6, 0, g);
+  b.box(4.9, 0.14, 12.6, white, 0, 3.68, -1.6, 0, g);
+  const c2 = new THREE.BoxGeometry(3.8, 1.6, 7.5); c2.translate(0, 0.8, 0); cabinUV(c2, 3.8, 7.5, 2.2);
+  b.mesh(c2, win1, 0, 3.82, -2.6, 0, g);
+  b.box(4.2, 0.14, 8, white, 0, 5.42, -2.6, 0, g);
+  // Puente de mando con cristalera envolvente
+  const bridge = new THREE.CylinderGeometry(1.9, 1.9, 1.2, 16, 1, false, -Math.PI / 2, Math.PI);
+  bridge.translate(0, 0.6, 0);
+  b.mesh(bridge, b.col('#1d3c66'), 0, 3.95, 1.15, 0, g);
+  b.box(0.5, 0.06, 0.05, b.col('#ffffff'), 0, 4.95, 3.06, 0, g);
+  // Franja verde corrida y chimenea con banda
+  b.box(4.65, 0.22, 12.05, green, 0, 1.82, -1.6, 0, g);
+  b.cyl(0.55, 0.65, 1.8, white, 0, 5.5, -5.2, 12, g);
+  b.cyl(0.57, 0.57, 0.4, b.col('#e33b2a'), 0, 6.5, -5.2, 12, g);
+  b.cyl(0.5, 0.5, 0.12, dark, 0, 7.3, -5.2, 12, g);
+  // Mástil, radar y antenas
+  b.cyl(0.06, 0.08, 2.4, white, 0, 5.5, -0.4, 6, g);
+  b.box(1.2, 0.08, 0.2, white, 0, 7.4, -0.4, 0, g);
+  // Barandillas blancas a lo largo de la cubierta
+  const railM = b.col('#ffffff');
+  for (const sx of [-1, 1]) {
+    for (let zz = -9.5; zz <= 7; zz += 1.1) b.box(0.05, 0.8, 0.05, railM, sx * (W / 2 - 0.15), 1.72, zz, 0, g);
+    b.box(0.07, 0.07, 16.8, railM, sx * (W / 2 - 0.15), 2.5, -1.2, 0, g);
+    b.box(0.04, 0.04, 16.8, railM, sx * (W / 2 - 0.15), 2.1, -1.2, 0, g);
+    for (let zz = -6; zz <= 2; zz += 1.0) b.box(0.04, 0.7, 0.04, railM, sx * 2.05, 5.56, zz - 0.6, 0, g);
+    b.box(0.06, 0.06, 8, railM, sx * 2.05, 6.24, -2.6, 0, g);
+  }
+  // Salvavidas naranjas
+  for (const sx of [-1, 1]) for (const zz of [-5, 1]) {
+    const ring = new THREE.TorusGeometry(0.28, 0.08, 6, 12); ring.rotateY(Math.PI / 2);
+    b.mesh(ring, b.col('#ff6a1a'), sx * 2.33, 2.9, zz, 0, g);
+  }
   b.solid(x, z, 5.6, 21, -3, 1.5, ry, 'wood', true);
   return g;
 }

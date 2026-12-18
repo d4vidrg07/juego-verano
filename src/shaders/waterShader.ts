@@ -89,8 +89,8 @@ export function createWaterMaterial(depthTex: THREE.Texture, bounds: THREE.Vecto
 
         // Espuma: borde fino + bandas animadas que avanzan hacia la orilla
         float n = vnoise(vWorld.xz*1.7 + uTime*0.4);
-        float edge = 1.0 - smoothstep(0.0, 0.32 + n*0.25, depth);
-        float bands = smoothstep(0.55, 0.9, sin(depth*5.0 - uTime*2.2 + n*2.0)*0.5+0.5) * (1.0 - smoothstep(0.2, 1.4, depth));
+        float edge = 1.0 - smoothstep(0.0, 0.1 + n*0.12, depth);
+        float bands = smoothstep(0.7, 0.95, sin(depth*9.0 - uTime*2.2 + n*2.0)*0.5+0.5) * (1.0 - smoothstep(0.1, 0.9, depth));
         float bubbles = step(0.55, vnoise(vWorld.xz*6.0 + vec2(uTime*0.8, 0.0)));
         float foam = clamp(edge + bands*bubbles*0.9, 0.0, 1.0);
         if(uPool > 0.5) foam = 0.0;
@@ -105,7 +105,7 @@ export function createWaterMaterial(depthTex: THREE.Texture, bounds: THREE.Vecto
         float fres = pow(1.0 - max(dot(V, vec3(0,1,0)), 0.0), 3.0);
         col += uSunColor * spec * 0.35;
         col = mix(col, col*1.12 + vec3(0.05,0.08,0.12), fres*0.5);
-        col = mix(col, uFoam*0.8, foam);
+        col = mix(col, uFoam*0.78, foam*0.92);
         col += uSunColor * sparkle * 2.6;
         // Purpurina de verano: destellos dispersos por toda la superficie, más densos hacia el sol
         vec2 gp = vWorld.xz * 1.3;
