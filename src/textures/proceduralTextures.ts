@@ -565,6 +565,66 @@ export const Painted = {
     }, false);
     return t;
   },
+  /** Follaje en flor (hortensia, hibisco o buganvilla) sobre hojas, con alfa para tarjetas. */
+  blossoms: (kind: 'hydrangea' | 'hibiscus' | 'bougainvillea', palette?: string[]) => makeTex('pBloom' + kind + (palette ?? []).join(''), 128, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const r = rng(131 + kind.length * 7);
+    const tones = ['#2a5e26', '#3a7a2e', '#4f9634', '#6aae3e', '#204a1e'];
+    for (let i = 0; i < 380; i++) {
+      const a = r() * Math.PI * 2, d = Math.pow(r(), 0.6) * (w * 0.47);
+      const x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.95;
+      const t = 1 - y / h;
+      g.fillStyle = tones[Math.min(4, Math.max(0, Math.floor(t * 4 + (r() - 0.3) * 2)))];
+      g.save(); g.translate(x, y); g.rotate(r() * 6.28);
+      g.beginPath(); g.ellipse(0, 0, 2.4 + r() * 2.6, 5.5 + r() * 4, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    }
+    if (kind === 'hydrangea') {
+      const pal = palette ?? ['#4f7fe0', '#6f9cf2', '#9dbcff', '#c6d8ff', '#8c76dc'];
+      const heads = [[40, 44, 20], [86, 38, 18], [64, 76, 21], [30, 88, 15], [98, 84, 16]];
+      for (const [hx, hy, hr] of heads) {
+        // base sombreada de la bola
+        g.fillStyle = 'rgba(30,40,90,0.35)'; g.beginPath(); g.arc(hx + 2, hy + 3, hr, 0, 6.28); g.fill();
+        for (let k = 0; k < 70; k++) {
+          const a = r() * 6.28, d = Math.sqrt(r()) * hr * 0.92;
+          const fx = hx + Math.cos(a) * d, fy = hy + Math.sin(a) * d;
+          const lit = 1 - (fy - (hy - hr)) / (2 * hr); // arriba más claro
+          const c = pal[Math.min(pal.length - 1, Math.floor((1 - lit) * 2 + r() * 2.4))];
+          g.fillStyle = c;
+          g.save(); g.translate(fx, fy); g.rotate(r() * 1.6);
+          for (let p = 0; p < 4; p++) { g.rotate(Math.PI / 2); g.beginPath(); g.ellipse(0, -2.1, 1.6, 2.3, 0, 0, 6.28); g.fill(); }
+          g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(-0.6, -0.6, 1.2, 1.2);
+          g.restore();
+        }
+      }
+    } else if (kind === 'hibiscus') {
+      const pal = palette ?? ['#e8202e', '#ff4a3c', '#c8102a'];
+      for (let k = 0; k < 9; k++) {
+        const a = r() * 6.28, d = Math.sqrt(r()) * w * 0.36;
+        const fx = w / 2 + Math.cos(a) * d, fy = h / 2 + Math.sin(a) * d;
+        const fr = 6 + r() * 3;
+        g.save(); g.translate(fx, fy); g.rotate(r() * 6.28);
+        for (let p = 0; p < 5; p++) {
+          g.rotate(Math.PI * 2 / 5);
+          const gr = g.createRadialGradient(0, 0, 0, 0, -fr * 0.6, fr);
+          gr.addColorStop(0, '#7a0818'); gr.addColorStop(0.35, pal[k % pal.length]); gr.addColorStop(1, '#ff8a70');
+          g.fillStyle = gr; g.beginPath(); g.ellipse(0, -fr * 0.55, fr * 0.5, fr * 0.62, 0, 0, 6.28); g.fill();
+        }
+        g.strokeStyle = '#ffd040'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, 0); g.lineTo(fr * 0.5, -fr * 0.6); g.stroke();
+        g.restore();
+      }
+    } else {
+      const pal = palette ?? ['#e0308a', '#f05aa8', '#c81e74', '#ff7ac0'];
+      for (let k = 0; k < 26; k++) {
+        const a = r() * 6.28, d = Math.sqrt(r()) * w * 0.42;
+        const cx = w / 2 + Math.cos(a) * d, cy = h / 2 + Math.sin(a) * d;
+        for (let j = 0; j < 9; j++) {
+          g.fillStyle = pal[Math.floor(r() * pal.length)];
+          g.save(); g.translate(cx + (r() - 0.5) * 9, cy + (r() - 0.5) * 9); g.rotate(r() * 6.28);
+          g.beginPath(); g.moveTo(0, -3.2); g.lineTo(2.8, 1.8); g.lineTo(-2.8, 1.8); g.closePath(); g.fill(); g.restore();
+        }
+      }
+    }
+  }, false),
   /** Fronda de palmera con alfa. */
   frond: () => makeTex('pFrond', 64, 256, (g, w, h) => {
     g.clearRect(0, 0, w, h);

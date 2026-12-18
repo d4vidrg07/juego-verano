@@ -35,14 +35,17 @@ const cumulusMats: THREE.MeshBasicMaterial[] = [];
 {
   let s = 7;
   const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  for (let i = 0; i < 9; i++) {
-    const c = createCumulus(rnd, 12 + Math.floor(rnd() * 6));
-    const a = -0.9 + (i / 9) * 1.8 + rnd() * 0.15; // sobre el mar (+X)
-    const r = 650 + rnd() * 150;
-    c.position.set(Math.cos(a) * r, 50 + rnd() * 50, Math.sin(a) * r);
-    c.scale.setScalar(38 + rnd() * 30);
-    c.scale.y *= 0.8;
-    c.lookAt(0, c.position.y, 0);
+  // Anillo bajo de cúmulos grandes y otro alto de cúmulos más pequeños
+  for (let i = 0; i < 26; i++) {
+    const low = i < 16;
+    const c = createCumulus(rnd);
+    const a = (i / (low ? 16 : 10)) * Math.PI * 2 + rnd() * 0.3;
+    const r = low ? 760 + rnd() * 120 : 700 + rnd() * 100;
+    const wdt = low ? 300 + rnd() * 240 : 150 + rnd() * 120;
+    const y = low ? 6 + rnd() * 40 + wdt * 0.12 : 150 + rnd() * 120;
+    c.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+    c.scale.set(rnd() < 0.5 ? wdt : -wdt, wdt, 1);
+    c.lookAt(0, y, 0);
     cloudGroup.add(c);
     cumulusMats.push(c.userData.mat as THREE.MeshBasicMaterial);
   }

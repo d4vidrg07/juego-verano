@@ -416,6 +416,9 @@ export class JapanCoast extends RegionModule {
       pos: new THREE.Vector3(-0.15, top + 0.42, sz + 1.2), yaw: Math.PI / 2,
       camPos: new THREE.Vector3(-0.4, top + 1.6, sz + 6.5), look: new THREE.Vector3(9, top + 0.6, sz - 6),
     }) });
+    // Hortensias al pie del muro del andén (lado del pueblo)
+    const hydP = [undefined, ['#8a6ad8', '#a48ae8', '#c4b0f4', '#e0d4ff', '#6f58c0'], ['#d86aa8', '#e88cc0', '#f4b4d8', '#ffd6ea', '#b55a9c']];
+    for (let z = z0 + 1.5, i = 0; z < z1 - 0.5; z += 2.6, i++) this.flowerBush(b, x0 - 0.75, GROUND, z + hash(z, 3) * 0.8, 0.75 + hash(z, 9) * 0.2, 'hydrangea', hydP[i % 3], 3);
     // Máquina expendedora roja adosada
     vendingMachine(b, 0.3, top, sz - 3.0, Math.PI / 2);
     this.addVending(new THREE.Vector3(1.1, top, sz - 3.0));
@@ -507,23 +510,23 @@ export class JapanCoast extends RegionModule {
   private buildTown(b: Builder) {
     const wx = (z: number) => roadX(z) - 6.2; // primera fila al oeste de la carretera
     // Detrás del apeadero (fachadas al mar)
-    this.house(b, wx(-120) - 2, -120, 8, 6, 2, { wall: '#e6d3ad', woodBase: true });
-    this.house(b, wx(-77) - 1, -77, 7.5, 6, 2, { wall: '#DEC89A', woodBase: true });
-    this.house(b, wx(-68) - 1, -68.5, 6, 5.5, 1, { wall: '#d8cfb8', roof: '#1F5E5B' });
-    this.house(b, wx(-58) - 1.5, -58, 8, 6.5, 2, { wall: '#D9B46A', balcony: true });
+    this.house(b, wx(-120) - 2, -120, 8, 6, 2, { wall: '#f2efe6', woodBase: true, roof: '#2f5fae' });
+    this.house(b, wx(-77) - 1, -77, 7.5, 6, 2, { wall: '#ece7da', woodBase: true });
+    this.house(b, wx(-68) - 1, -68.5, 6, 5.5, 1, { wall: '#f4f2ec', roof: '#3768b8' });
+    this.house(b, wx(-58) - 1.5, -58, 8, 6.5, 2, { wall: '#efe9dc', balcony: true, roof: '#2a55a0' });
     bicycle(b, wx(-63) + 2.3, GROUND + 0.12, -63, 0.15, '#2f62c8');
-    this.house(b, wx(-48) - 1, -47.5, 6.5, 6, 2, { wall: '#efe2c4', roof: '#3b4452' });
+    this.house(b, wx(-48) - 1, -47.5, 6.5, 6, 2, { wall: '#f6f3ea', roof: '#3a4456', woodBase: true });
     // Segunda fila hacia la ladera
-    for (const [z, w, f, wall, roof] of [[-123, 7, 2, '#d9c9a5', '#303740'], [-74, 7, 2, '#e3d6b6', '#1F5E5B'], [-62, 6, 1, '#cbb995', '#303740'], [-50, 7, 2, '#e8dcc0', '#2c3440']] as [number, number, number, string, string][]) {
+    for (const [z, w, f, wall, roof] of [[-123, 7, 2, '#ece8de', '#2f5fae'], [-74, 7, 2, '#f2eee4', '#3a4456'], [-62, 6, 1, '#e8e2d4', '#3768b8'], [-50, 7, 2, '#f4f0e6', '#2c3440']] as [number, number, number, string, string][]) {
       this.house(b, wx(z) - 11.5, z, w, 6, f, { wall, roof });
     }
     // Pueblo al norte de la curva
     const north: [number, number, number, number, string, string, boolean][] = [
-      [-1, 6.5, 6, 2, '#e9dcbc', '#303740', false], [12, 7, 6, 2, '#dccaa0', '#1F5E5B', true], [24, 6, 6, 1, '#efe5cc', '#303740', false],
-      [38, 7, 6, 2, '#e2cf9f', '#2d333b', false], [72, 7, 6, 2, '#e8d8b0', '#303740', true], [86, 6, 6, 1, '#d9c39a', '#1F5E5B', false], [100, 7.5, 6, 2, '#efe2c4', '#303740', false],
+      [-1, 6.5, 6, 2, '#f2eee4', '#2f5fae', false], [12, 7, 6, 2, '#ece6d8', '#3a4456', true], [24, 6, 6, 1, '#f6f2ea', '#3768b8', false],
+      [38, 7, 6, 2, '#eee8da', '#2d333b', false], [72, 7, 6, 2, '#f2eee6', '#2a55a0', true], [86, 6, 6, 1, '#e9e3d6', '#3768b8', false], [100, 7.5, 6, 2, '#f4f0e8', '#3a4456', false],
     ];
     for (const [z, w, d, f, wall, roof, bal] of north) this.house(b, wx(z) - 1.5, z, w, d, f, { wall, roof, balcony: bal });
-    for (const z of [3, 20, 44, 80, 96]) this.house(b, wx(z) - 12, z, 7, 6, 2, { wall: '#e0d0aa', roof: z % 2 ? '#1F5E5B' : '#303740' });
+    for (const z of [3, 20, 44, 80, 96]) this.house(b, wx(z) - 12, z, 7, 6, 2, { wall: '#eee9de', roof: z % 2 ? '#2f5fae' : '#3a4456', woodBase: z % 3 === 0 });
     bicycle(b, wx(13) + 2.2, GROUND + 0.12, 9.5, 0.3, '#3a6fd8');
     // Muretes de bloque y setos en los jardines
     const blockM = b.tex(Painted.concrete('#b4b2aa', 'blockWall'));
@@ -534,9 +537,19 @@ export class JapanCoast extends RegionModule {
       // seto de hojas que rebosa por encima del murete y cuelga hacia la calle
       this.shrub(b, wx(z) + 2.3, GROUND + 0.8, z, 4, 0.75);
       this.hangingFoliage(b, wx(z) + 2.8, GROUND + 0.85, z, 3.6);
+      if (z % 2 === 0) this.flowerBush(b, wx(z) + 2.4, GROUND + 0.9, z + 0.8, 0.6, 'bougainvillea', undefined, 2);
+      else this.flowerBush(b, wx(z) + 2.4, GROUND + 0.9, z - 0.6, 0.55, 'hydrangea', undefined, 2);
     }
     // arbustos al pie de las casas
-    for (const z of [-118, -75, -56, -46, 1, 14, 40, 74, 88, 102]) this.shrub(b, wx(z) + 2.2, GROUND, z + 2.6, 1.6, 0.6);
+    const kinds = ['hydrangea', 'hibiscus', 'hydrangea', 'bougainvillea'] as const;
+    const hyd = [undefined, ['#d86aa8', '#e88cc0', '#f4b4d8', '#ffd6ea', '#b55a9c'], ['#8a6ad8', '#a48ae8', '#c4b0f4', '#e0d4ff', '#6f58c0']];
+    [-118, -75, -56, -46, 1, 14, 40, 74, 88, 102].forEach((z, i) => {
+      const k = kinds[i % 4];
+      this.flowerBush(b, wx(z) + 2.2, GROUND, z + 2.4, 0.85, k, k === 'hydrangea' ? hyd[i % 3] : undefined);
+      this.flowerBush(b, wx(z) + 2.3, GROUND, z + 3.9, 0.7, 'hydrangea', hyd[(i + 1) % 3]);
+      this.flowerPot(b, wx(z) + 2.6, GROUND, z - 2.2, 1.4, i % 2 ? 'hibiscus' : 'hydrangea', hyd[(i + 2) % 3]);
+      if (i % 2 === 0) this.flowerPot(b, wx(z) + 2.6, GROUND, z - 1.3, 1.1, 'bougainvillea');
+    });
   }
 
   /* --------------------------------------------------------------- konbini */
@@ -920,6 +933,28 @@ export class JapanCoast extends RegionModule {
     for (let i = 0; i < n; i++) puffs.push([0, r * 0.8 + (i % 2) * 0.12, -len / 2 + (i + 0.5) * len / n, r]);
     const m = new THREE.Mesh(leafCardCluster(puffs, 6, Math.round(x * 13 + z * 7)), leafMaterial());
     m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; b.parent.add(m);
+  }
+  private bloomMats = new Map<string, THREE.MeshLambertMaterial>();
+  /** Mata en flor: hortensia, hibisco o buganvilla (tarjetas de hojas con flores pintadas). */
+  flowerBush(b: Builder, x: number, y: number, z: number, r: number, kind: 'hydrangea' | 'hibiscus' | 'bougainvillea', palette?: string[], puffs = 3) {
+    const key = kind + (palette ?? []).join('');
+    let mat = this.bloomMats.get(key);
+    if (!mat) { mat = leafMaterial(Painted.blossoms(kind, palette)); this.bloomMats.set(key, mat); }
+    const pp: number[][] = [];
+    for (let i = 0; i < puffs; i++) {
+      const a = i * 2.39 + x;
+      pp.push([Math.cos(a) * r * 0.55 * (i ? 1 : 0), r * (0.8 + (i % 2) * 0.25), Math.sin(a) * r * 0.55 * (i ? 1 : 0), r * (0.85 + hash(x + i, z) * 0.3)]);
+    }
+    const m = new THREE.Mesh(leafCardCluster(pp, 7, Math.round(x * 17 + z * 5)), mat);
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; b.parent.add(m);
+    return m;
+  }
+  /** Maceta de barro con una mata en flor. */
+  flowerPot(b: Builder, x: number, y: number, z: number, s: number, kind: 'hydrangea' | 'hibiscus' | 'bougainvillea', palette?: string[]) {
+    const potM = b.col('#b8643c');
+    b.cyl(0.22 * s, 0.16 * s, 0.38 * s, potM, x, y, z, 10);
+    b.cyl(0.25 * s, 0.25 * s, 0.07 * s, b.col('#a85632'), x, y + 0.33 * s, z, 10);
+    this.flowerBush(b, x, y + 0.12 * s, z, 0.3 * s, kind, palette, 2);
   }
   /** Tarjetas de follaje que cuelgan por el borde de un muro (hacia +X). */
   hangingFoliage(b: Builder, x: number, y: number, z: number, len: number) {

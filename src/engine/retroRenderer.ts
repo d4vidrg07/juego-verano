@@ -23,8 +23,8 @@ const FinalShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     uResolution: { value: new THREE.Vector2(480, 360) },
-    uSaturation: { value: 1.16 },
-    uContrast: { value: 1.04 },
+    uSaturation: { value: 1.3 },
+    uContrast: { value: 1.07 },
     uDither: { value: 1.0 },
   },
   vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
@@ -45,6 +45,12 @@ const FinalShader = {
       float l = dot(c, vec3(0.299,0.587,0.114));
       c = mix(vec3(l), c, uSaturation);
       c = (c - 0.5) * uContrast + 0.5;
+      // Brillo de verano: las luces altas se abren hacia el blanco (look sobreexpuesto)
+      float hl = smoothstep(0.62, 1.0, l);
+      c = mix(c, vec3(1.0, 0.99, 0.96), hl * 0.18);
+      // Viñeta muy suave
+      vec2 q = vUv - 0.5;
+      c *= 1.0 - dot(q, q) * 0.28;
       // Cuantización ligera (~5-6 bits por canal) con dithering ordenado muy sutil
       float levels = 48.0;
       if(uDither > 0.0){
@@ -76,7 +82,7 @@ export class RetroRenderer {
     this.composer = new EffectComposer(this.renderer);
     this.renderPass = new RenderPass(scene, camera);
     this.composer.addPass(this.renderPass);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(480, 360), 0.42, 0.35, 0.86);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(480, 360), 0.6, 0.6, 0.74);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.final = new ShaderPass(FinalShader);

@@ -72,8 +72,10 @@ export function createWaterMaterial(depthTex: THREE.Texture, bounds: THREE.Vecto
         }
         float depth = max(0.0, -ground);
         if(uPool > 0.5) depth = 1.6;
-        float deepMix = smoothstep(0.2, 6.0, depth);
-        vec3 col = mix(uShallow, uDeep, deepMix);
+        // Tres tonos: cian cristalino → turquesa → cobalto profundo
+        vec3 mid = mix(uShallow, uDeep, 0.38) * 1.08;
+        vec3 col = mix(uShallow, mid, smoothstep(0.15, 2.4, depth));
+        col = mix(col, uDeep, smoothstep(2.2, 10.0, depth));
 
         // Cáusticas celulares en doble capa desplazándose en sentidos opuestos
         float c1 = cells(vWorld.xz*0.55 + vec2(uTime*0.12, uTime*0.05), uTime*0.6);
@@ -81,7 +83,9 @@ export function createWaterMaterial(depthTex: THREE.Texture, bounds: THREE.Vecto
         float caus = (1.0 - smoothstep(0.0, 0.11, c1)) + (1.0 - smoothstep(0.0, 0.09, c2))*0.8;
         float shallowW = 1.0 - smoothstep(0.3, 4.0, depth);
         if(uPool > 0.5) shallowW = 0.9;
-        col = mix(col, uFoam, clamp(caus,0.0,1.0) * shallowW * 0.3);
+        float shallowW2 = 1.0 - smoothstep(0.3, 7.0, depth);
+        if(uPool > 0.5) shallowW2 = 0.9;
+        col = mix(col, uFoam, clamp(caus,0.0,1.0) * (shallowW * 0.45 + shallowW2 * 0.15));
 
         // Espuma: borde fino + bandas animadas que avanzan hacia la orilla
         float n = vnoise(vWorld.xz*1.7 + uTime*0.4);
@@ -103,9 +107,24 @@ export function createWaterMaterial(depthTex: THREE.Texture, bounds: THREE.Vecto
         col = mix(col, col*1.12 + vec3(0.05,0.08,0.12), fres*0.5);
         col = mix(col, uFoam*0.8, foam);
         col += uSunColor * sparkle * 2.6;
+        // Purpurina de verano: destellos dispersos por toda la superficie, más densos hacia el sol
+        vec2 gp = vWorld.xz * 1.3;
+        vec2 gc = floor(gp);
+        float gr = hash1(gc);
+        vec2 go = hash2(gc + 7.0) * 0.7 + 0.15;
+        float gd = length(fract(gp) - go);
+        float tw = 0.5 + 0.5 * sin(uTime * (3.0 + gr * 5.0) + gr * 40.0);
+        float lobe = pow(max(dot(R, normalize(uSunDir)), 0.0), 3.0);
+        float dens = mix(0.955, 0.8, lobe);
+        float glint = step(dens, gr) * (1.0 - smoothstep(0.03, 0.09, gd)) * tw * uSparkle;
+        float distF = length(cameraPosition - vWorld);
+        glint *= 1.0 - smoothstep(60.0, 220.0, distF) * 0.6;
+        col += vec3(1.0, 0.99, 0.95) * glint * (1.2 + lobe * 2.0);
+        // Brillo especular amplio y suave (sol reflejado en el agua)
+        col += uSunColor * lobe * 0.12 * uSparkle;
 
         float alpha = mix(0.55, 0.97, smoothstep(0.0, 3.0, depth));
-        alpha = max(alpha, foam);
+        alpha = max(alpha, max(foam, clamp(glint,0.0,1.0)));
         if(uPool > 0.5) alpha = 0.82;
 
         float dist = length(cameraPosition - vWorld);
