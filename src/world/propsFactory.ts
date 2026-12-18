@@ -265,6 +265,8 @@ export function mergeGeos(list0: THREE.BufferGeometry[]) {
   let count = 0;
   for (const g of list) count += g.attributes.position.count;
   const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), uv = new Float32Array(count * 2);
+  const hasCol = list.every((g) => g.attributes.color);
+  const col = hasCol ? new Float32Array(count * 3) : null;
   let o = 0;
   for (const g0 of list) {
     const g = g0.index ? g0.toNonIndexed() : g0;
@@ -272,12 +274,14 @@ export function mergeGeos(list0: THREE.BufferGeometry[]) {
     pos.set(g.attributes.position.array as Float32Array, o * 3);
     nor.set(g.attributes.normal.array as Float32Array, o * 3);
     if (g.attributes.uv) uv.set(g.attributes.uv.array as Float32Array, o * 2);
+    if (col) col.set(g.attributes.color.array as Float32Array, o * 3);
     o += g.attributes.position.count;
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return out;
 }
 

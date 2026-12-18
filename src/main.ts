@@ -214,6 +214,9 @@ function frame() {
   for (const w of waters) w.uniforms.uTime.value = elapsed;
   if (water) water.position.set(Math.round(camera.position.x / 10) * 10, 0, Math.round(camera.position.z / 10) * 10);
   time.update(dt, player.position, region, skyMat, waters, cumulusMats);
+  // El resplandor veraniego es fuerte de día; de noche se contiene para que los neones no se quemen
+  retro.bloom.strength = 0.3 + 0.3 * time.cur.lightDay + 0.12 * time.cur.lightDusk;
+  retro.bloom.threshold = 0.74 + 0.12 * time.cur.lightNight;
 
   // Interacciones de proximidad
   const near = started && !player.seat ? interactions.nearest(region, player.position) : null;

@@ -393,7 +393,7 @@ export const Painted = {
     g.fillStyle = '#7e8794'; g.fillRect(0, 0, w, h);
     blot(g, w, h, 40, 20, 60, ['#747d8a', '#8a929e', '#78808c'], 0.35, 29);
     speckle(g, w, h, 4000, ['#565c66', '#a2a8b2', '#646a74'], 0.45, 0.55, 31);
-    blot(g, w, h, 6, 10, 26, ['#3a3f48'], 0.35, 37); // manchas de aceite
+    blot(g, w, h, 3, 10, 22, ['#4a505a'], 0.16, 37); // manchas de aceite
     const r = rng(41);
     for (let i = 0; i < 7; i++) crack(g, r() * w, r() * h, 30 + r() * 50, r() * 6.28, r, 'rgba(35,38,45,0.55)', 0.9);
     blot(g, w, h, 10, 20, 40, ['#8a909a'], 0.18, 43); // zonas gastadas claras
@@ -634,6 +634,23 @@ export const Painted = {
       const len = (w / 2 - 2) * Math.sin((y / h) * Math.PI) * (0.8 + r() * 0.2);
       g.strokeStyle = ['#3f8a32', '#57a63a', '#2e6a2a', '#79c048'][Math.floor(r() * 4)]; g.lineWidth = 2.6;
       g.beginPath(); g.moveTo(w / 2, y); g.quadraticCurveTo(w / 2 + s * len * 0.6, y + 4, w / 2 + s * len, y + 12); g.stroke();
+    }
+  }, false),
+  /** Hierba silvestre con florecillas (tarjetas verticales con alfa). */
+  wildflowers: () => makeTex('pWildFl', 128, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const r = rng(151);
+    for (let i = 0; i < 200; i++) {
+      const x = 8 + r() * (w - 16), len = 18 + r() * 60, a = -Math.PI / 2 + (r() - 0.5) * 0.9;
+      g.strokeStyle = ['#3f7f22', '#4c9a26', '#6dbb34', '#86cc3e'][Math.floor(r() * 4)]; g.lineWidth = 1.8 + r() * 1.6; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + Math.cos(a) * len * 0.5, h - len * 0.5, x + Math.cos(a) * len, h + Math.sin(a) * len); g.stroke();
+    }
+    const cols = ['#ffffff', '#fff27a', '#ffd23a', '#f7a6d0', '#ffffff', '#c9b6ff'];
+    for (let i = 0; i < 34; i++) {
+      const x = 10 + r() * (w - 20), y = h * 0.25 + r() * h * 0.55;
+      g.fillStyle = cols[Math.floor(r() * cols.length)];
+      for (let p = 0; p < 5; p++) { const a = p * 1.2566; g.beginPath(); g.arc(x + Math.cos(a) * 2.2, y + Math.sin(a) * 2.2, 1.8, 0, 6.28); g.fill(); }
+      g.fillStyle = '#f0b020'; g.beginPath(); g.arc(x, y, 1.3, 0, 6.28); g.fill();
     }
   }, false),
   /** Hierba alta / arbusto con alfa (tarjetas verticales). */

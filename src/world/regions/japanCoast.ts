@@ -483,6 +483,15 @@ export class JapanCoast extends RegionModule {
     // Hortensias al pie del muro del andén (lado del pueblo)
     const hydP = [undefined, ['#8a6ad8', '#a48ae8', '#c4b0f4', '#e0d4ff', '#6f58c0'], ['#d86aa8', '#e88cc0', '#f4b4d8', '#ffd6ea', '#b55a9c']];
     for (let z = z0 + 1.5, i = 0; z < z1 - 0.5; z += 2.6, i++) this.flowerBush(b, x0 - 0.75, GROUND, z + hash(z, 3) * 0.8, 0.75 + hash(z, 9) * 0.2, 'hydrangea', hydP[i % 3], 3);
+    {
+      const pts: [number, number, number, number][] = [];
+      for (let z = -125; z < -30; z += 0.9) for (let k = 0; k < 2; k++) {
+        const x = -3.3 + hash(z, k) * 1.6;
+        if (z > z0 - 1 && z < z1 + 4 && x > x0 - 1.6) continue;
+        if (hash(z * 1.7, k + 4) < 0.45) pts.push([x, GROUND, z + hash(k, z) * 0.6, 0.8 + hash(z, k + 9) * 0.7]);
+      }
+      this.meadow(b, pts);
+    }
     // Máquina expendedora roja adosada
     vendingMachine(b, 0.3, top, sz - 3.0, Math.PI / 2);
     this.addVending(new THREE.Vector3(1.1, top, sz - 3.0));
@@ -899,6 +908,16 @@ export class JapanCoast extends RegionModule {
       guardrail(b, roadX(z) + 3.6, z, roadX(z + 12) + 3.6, z + 12, () => GROUND);
     }
     for (let z = 52; z < 124; z += 12) guardrail(b, roadX(z) - 3.6, z, roadX(z + 12) - 3.6, z + 12, () => GROUND);
+    // Hierba silvestre y flores al pie de los quitamiedos
+    {
+      const pts: [number, number, number, number][] = [];
+      for (let z = -6; z < 124; z += 1.1) {
+        if (z > 8 && z < 22) continue;
+        if (hash(z, 1) < 0.55) pts.push([roadX(z) + 4.0 + hash(z, 2) * 0.5, GROUND, z, 0.7 + hash(z, 3) * 0.6]);
+        if (z > 52 && hash(z, 5) < 0.45) pts.push([roadX(z) - 4.0 - hash(z, 6) * 0.6, GROUND, z, 0.7 + hash(z, 7) * 0.6]);
+      }
+      this.meadow(b, pts);
+    }
     // Señal triangular amarilla, poste rojo/blanco y señal circular roja
     const sx = roadX(56) - 4.2;
     b.cyl(0.04, 0.04, 2.6, b.col('#9aa0a6'), sx, GROUND, 56, 6);
@@ -1007,6 +1026,14 @@ export class JapanCoast extends RegionModule {
     for (let i = 0; i < n; i++) puffs.push([0, r * 0.8 + (i % 2) * 0.12, -len / 2 + (i + 0.5) * len / n, r]);
     const m = new THREE.Mesh(leafCardCluster(puffs, 6, Math.round(x * 13 + z * 7)), leafMaterial());
     m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; b.parent.add(m);
+  }
+  /** Pradera de hierba silvestre con flores: muchas tarjetas cruzadas fusionadas en un único mesh. */
+  meadow(b: Builder, pts: [number, number, number, number][]) {
+    const parts: THREE.BufferGeometry[] = [];
+    for (const [x, y, z, s] of pts) { const g = bushCards(0.9 * s, 0.6 * s); g.rotateY(hash(x, z) * 3); g.translate(x, y, z); parts.push(g); }
+    if (!parts.length) return;
+    const m = new THREE.Mesh(mergeGeos(parts), leafMaterial(Painted.wildflowers()));
+    m.receiveShadow = true; b.parent.add(m);
   }
   private bloomMats = new Map<string, THREE.MeshLambertMaterial>();
   /** Mata en flor: hortensia, hibisco o buganvilla (tarjetas de hojas con flores pintadas). */
