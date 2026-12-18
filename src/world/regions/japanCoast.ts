@@ -413,7 +413,7 @@ export class JapanCoast extends RegionModule {
     b.box(0.5, 0.42, 2.4, b.tex(Tex.planks('#8a6a4a')), -0.15, top, sz + 1.2);
     b.box(0.08, 0.5, 2.4, b.tex(Tex.planks('#8a6a4a')), -0.43, top + 0.42, sz + 1.2);
     this.interactables.push({ pos: new THREE.Vector3(0.15, top, sz + 1.2), radius: 1.6, label: 'Sentarse en el banco', action: () => this.ctx.sit({
-      pos: new THREE.Vector3(-0.15, top - 0.05, sz + 1.2), yaw: Math.PI / 2,
+      pos: new THREE.Vector3(-0.15, top + 0.42, sz + 1.2), yaw: Math.PI / 2,
       camPos: new THREE.Vector3(-0.4, top + 1.6, sz + 6.5), look: new THREE.Vector3(9, top + 0.6, sz - 6),
     }) });
     // Máquina expendedora roja adosada
