@@ -282,12 +282,30 @@ export class FloridaSprings extends RegionModule {
     for (let i = 0; i < 5; i++) {
       const z = -32 + i * 13, x = this.shoreX(z) - 9;
       const g = new THREE.Group(); g.position.set(x, 1.4, z); g.rotation.y = Math.PI / 2; b.parent.add(g);
-      for (const [px, pz] of [[-2.2, -2], [2.2, -2], [-2.2, 3], [2.2, 3]]) b.box(0.25, 1.6, 0.25, b.col('#6a5040'), px, 0, pz, 0, g);
+      // pilotes hasta el suelo real (el terreno baja hacia la orilla) y algo enterrados
+      for (const [px, pz] of [[-2.2, -2], [2.2, -2], [-2.2, 3], [2.2, 3]]) {
+        const gy = this.terrainHeight(x + pz, z - px) - 1.4 - 0.3;
+        b.box(0.25, 1.6 - gy, 0.25, b.col('#6a5040'), px, gy, pz, 0, g);
+      }
       b.box(5, 0.2, 6, b.tex(Tex.planks('#9a7a58')), 0, 1.6, 0.5, 0, g);
       b.box(4.4, 2.8, 4, b.tex(Tex.planks(cols[i])), 0, 1.8, -0.5, 0, g);
       b.gable(5, 4.8, 1.3, b.mat('cabRoof', { color: '#3a3f46', side: THREE.DoubleSide }), 0, 4.6, -0.5, 0, g);
-      b.box(4.6, 0.9, 0.08, b.col('#f2f2f2'), 0, 1.8, 3.4, 0, g);
-      for (let s = 0; s < 4; s++) b.box(1, 0.12, 0.35, b.col('#7a5d42'), 0, 1.5 - s * 0.38, 3.8 + s * 0.35, 0, g);
+      for (const sx of [-1, 1]) b.box(1.7, 0.9, 0.08, b.col('#f2f2f2'), sx * 1.45, 1.8, 3.4, 0, g); // barandilla con hueco para la escalera
+      // Escalera desde la terraza (x + 3.5, altura 3.2) hasta la arena, con zancas y colisión en rampa
+      const deckY = 1.4 + 1.8, sx0 = x + 3.5, footX = x + 6.3, footY = this.terrainHeight(footX, z);
+      const n = Math.max(3, Math.round((deckY - footY) / 0.24)), run = (footX - sx0) / n, rise = (deckY - footY) / n;
+      const stepM = b.tex(Tex.planks('#8a6a4a')), stringerM = b.col('#5a4232');
+      for (let k = 0; k < n; k++) {
+        const top = deckY - (k + 1) * rise;
+        b.box(run + 0.06, 0.1, 1.0, stepM, sx0 + (k + 0.5) * run, top - 0.1, z);
+      }
+      const len = Math.hypot(footX - sx0, deckY - footY), ang = Math.atan2(deckY - footY, footX - sx0);
+      for (const dz of [-0.52, 0.52]) {
+        const st = b.box(len, 0.22, 0.06, stringerM, 0, 0, 0);
+        st.geometry.translate(0, -0.11, 0);
+        st.position.set((sx0 + footX) / 2, (deckY + footY) / 2 - 0.08, z + dz); st.rotation.z = -ang;
+      }
+      this.colliders.push(rectCollider(sx0, footX, footY - 1, deckY, z - 0.55, z + 0.55, 'wood', { ramp: { axis: 'x', from: deckY, to: footY + 0.05 } }));
       this.colliders.push(rectCollider(x - 2.5, x + 3.5, 0, 3.2, z - 2.5, z + 2.5, 'wood'));
       this.colliders.push(rectCollider(x - 2.5, x + 1.5, 3.2, 6, z - 2.2, z + 2.2, 'wood', { walkable: false }));
     }

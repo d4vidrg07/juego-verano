@@ -1,3 +1,4 @@
+import songUrl from '../assets/sunburst.mp3';
 import { Surface } from '../world/worldTypes';
 
 /**
@@ -24,6 +25,8 @@ export class PS2AudioEngine {
   private guitarCache = new Map<number, AudioBuffer>();
   private lastFurin = 0; private lastGull = 0; private lastFrog = 0; private lastCricket = 0; private lastSprinkler = 0;
   private trainRattle = 0;
+  /** Canción de fondo en bucle (sustituye a la música generativa); va directa, sin el filtro SPU2. */
+  private song: HTMLAudioElement | null = null; private songGain: GainNode | null = null;
 
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -44,11 +47,20 @@ export class PS2AudioEngine {
     this.noise = this.makeNoise(4, true);
     this.buildAmbience();
     this.nextBeat = ctx.currentTime + 0.3;
+    try {
+      const song = new Audio(songUrl); song.loop = true;
+      const src = ctx.createMediaElementSource(song);
+      this.songGain = ctx.createGain(); this.songGain.gain.value = 0.55;
+      src.connect(this.songGain); this.songGain.connect(ctx.destination);
+      song.play().then(() => { this.song = song; }).catch(() => { this.song = null; });
+      this.song = song;
+    } catch { this.song = null; }
   }
 
   toggleMute() {
     this.muted = !this.muted;
     if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.8, this.ctx.currentTime, 0.1);
+    if (this.ctx && this.songGain) this.songGain.gain.setTargetAtTime(this.muted ? 0 : 0.55, this.ctx.currentTime, 0.1);
     return this.muted;
   }
 
@@ -173,7 +185,7 @@ export class PS2AudioEngine {
     if (s.gulls > 0.05 && now - this.lastGull > 4 + Math.random() * 6) { this.lastGull = now; this.gull(0.05 * s.gulls); }
     if (s.frogs > 0.05 && now - this.lastFrog > 1 + Math.random() * 2) { this.lastFrog = now; this.frog(0.06 * s.frogs); }
     if (s.sprinkler > 0.05 && now - this.lastSprinkler > 0.16) { this.lastSprinkler = now; this.noiseHit(5200, 0.02 * s.sprinkler, 0.03); }
-    this.scheduleMusic();
+    if (!this.song) this.scheduleMusic(); // música generativa solo si la canción no pudo sonar
   }
 
   /* -------------------------------------------------- síntesis de eventos */

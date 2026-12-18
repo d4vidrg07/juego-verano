@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RegionContext, RegionModule } from '../regionManager';
-import { Builder, ferry, gulls, rowBoat, laundryLine } from '../propsFactory';
-import { Tex } from '../../textures/proceduralTextures';
+import { Builder, leafCardCluster, leafMaterial, ferry, gulls, rowBoat, laundryLine } from '../propsFactory';
+import { Tex, Painted } from '../../textures/proceduralTextures';
 import { Surface, rectCollider } from '../worldTypes';
 import { palm, shoreProfile, smoothstep, terrainMesh, vnoise2, hash2 } from './islandKit';
 
@@ -30,9 +30,11 @@ export class MediterraneanIsland extends RegionModule {
     let y = shoreProfile(this.sd(x, z), 1.6);
     y += 12 * smoothstep(-40, -70, z) * (0.8 + 0.4 * vnoise2(x * 0.05, z * 0.05)) * smoothstep(1, 6, -this.sd(x, z));
     // Promontorios del faro (este) y de la terraza (oeste)
-    for (const [cx, cz, h] of [[58, 34, 8], [-58, 34, 7]] as [number, number, number][]) {
+    // cima plana (meseta) para que faro, terraza y muebles apoyen en el suelo
+    for (const [cx, cz, h, flat, outer] of [[58, 34, 8, 4.5, 13], [-58, 34, 7, 8, 17]] as [number, number, number, number, number][]) {
       const d = Math.hypot(x - cx, z - cz);
-      if (d < 12) y = Math.max(y, -2 + (h + 2) * Math.pow(1 - d / 12, 0.4));
+      if (d < flat) y = Math.max(y, h);
+      else if (d < outer) y = Math.max(y, -2 + (h + 2) * Math.pow(1 - (d - flat) / (outer - flat), 0.4));
     }
     return y;
   }
@@ -209,7 +211,20 @@ export class MediterraneanIsland extends RegionModule {
     for (let i = 0; i <= 10; i++) {
       const a = (i / 10) * Math.PI;
       b.box(0.5, 1.0, 0.5, ww, x + Math.cos(a) * 6, y, z + Math.sin(a) * 6);
+      if (i < 10) { // pasamanos y balaustres entre pilares
+        const a2 = ((i + 0.5) / 10) * Math.PI, seg = 2 * 6 * Math.sin(Math.PI / 20);
+        b.box(0.3, 0.12, seg + 0.1, ww, x + Math.cos(a2) * 6, y + 0.9, z + Math.sin(a2) * 6, -a2);
+        b.box(0.18, 0.9, seg - 0.3, ww, x + Math.cos(a2) * 6, y, z + Math.sin(a2) * 6, -a2);
+      }
     }
+    // colisión de la balaustrada: pequeñas cajas a lo largo del arco
+    for (let k = 0; k <= 40; k++) {
+      const a = (k / 40) * Math.PI, px = x + Math.cos(a) * 6, pz = z + Math.sin(a) * 6;
+      this.colliders.push(rectCollider(px - 0.25, px + 0.25, y - 1, y + 1.0, pz - 0.25, pz + 0.25, 'stone', { walkable: false }));
+    }
+    // suelo de losas encaladas de la terraza
+    const floor = b.mesh(new THREE.CircleGeometry(6.2, 24, Math.PI, Math.PI), b.tex(Painted.paving('#ece6d8', 64)), x, y + 0.03, z, 0, undefined, 0);
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
     for (const [dx, dz] of [[-2, 1], [2, 1]]) {
       b.cyl(0.5, 0.5, 0.05, b.col('#ffffff'), x + dx, y + 0.75, z + dz, 10);
       b.cyl(0.05, 0.05, 0.75, b.col('#ffffff'), x + dx, y, z + dz, 5);
@@ -220,7 +235,8 @@ export class MediterraneanIsland extends RegionModule {
     // Limonero en maceta con limones amarillos
     b.cyl(0.5, 0.35, 0.7, b.col('#b85a2a'), x + 4, y, z - 1.5, 10);
     b.cyl(0.08, 0.1, 1.2, b.tex(Tex.bark()), x + 4, y + 0.7, z - 1.5, 6);
-    b.mesh(new THREE.IcosahedronGeometry(0.9, 0), b.col('#3a8a3f'), x + 4, y + 2.2, z - 1.5);
+    const lemon = new THREE.Mesh(leafCardCluster([[0, 0, 0, 0.75], [0.35, 0.25, 0.2, 0.55], [-0.3, 0.3, -0.2, 0.55]], 6, 11), leafMaterial());
+    lemon.position.set(x + 4, y + 2.2, z - 1.5); lemon.castShadow = true; b.parent.add(lemon);
     for (let i = 0; i < 7; i++) b.mesh(new THREE.SphereGeometry(0.1, 5, 4), b.col('#F2E21B'), x + 4 + Math.cos(i) * 0.8, y + 2 + Math.sin(i * 2) * 0.4, z - 1.5 + Math.sin(i) * 0.8);
     this.interactables.push({ pos: new THREE.Vector3(x - 1.2, y, z + 1), radius: 1.5, label: 'Sentarse en la terraza', action: () => this.ctx.sit({
       pos: new THREE.Vector3(x - 2.8, y + 0.45, z + 1), yaw: 0.6,
