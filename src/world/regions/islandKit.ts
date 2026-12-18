@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder } from '../propsFactory';
 import { RegionModule } from '../regionManager';
-import { makeTex } from '../../textures/proceduralTextures';
+import { makeTex, Painted } from '../../textures/proceduralTextures';
 
 /** Utilidades compartidas por las regiones de expansión (islas con playa). */
 export function hash2(x: number, z: number) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -58,10 +58,10 @@ export function palm(b: Builder, x: number, y: number, z: number, h = 6, lean = 
     seg.rotation.z = -lean * (i / 6);
     px += Math.sin(lean * (i / 6)) * h / 6; py += Math.cos(lean * (i / 6)) * h / 6;
   }
-  const leafM = b.mat('palmLeaf', { color: '#3f9a3a', side: THREE.DoubleSide });
+  const leafM = b.mat('palmLeafCard', { map: Painted.frond(), alphaTest: 0.5, side: THREE.DoubleSide });
   const leaves: THREE.Mesh[] = [];
   for (let i = 0; i < 8; i++) {
-    const lg = new THREE.PlaneGeometry(0.7, 3.2, 1, 3); lg.translate(0, 1.6, 0);
+    const lg = new THREE.PlaneGeometry(1.5, 3.4, 1, 4); lg.translate(0, 1.6, 0);
     const p = lg.attributes.position; for (let k = 0; k < p.count; k++) p.setZ(k, -Math.pow(p.getY(k) / 3.2, 2) * 1.3);
     lg.computeVertexNormals();
     const leaf = b.mesh(lg, leafM, px, py, 0, i * Math.PI / 4, g, 0);

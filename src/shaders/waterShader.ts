@@ -81,7 +81,7 @@ export function createWaterMaterial(depthTex: THREE.Texture, bounds: THREE.Vecto
         float caus = (1.0 - smoothstep(0.0, 0.11, c1)) + (1.0 - smoothstep(0.0, 0.09, c2))*0.8;
         float shallowW = 1.0 - smoothstep(0.3, 4.0, depth);
         if(uPool > 0.5) shallowW = 0.9;
-        col = mix(col, uFoam, clamp(caus,0.0,1.0) * shallowW * 0.55);
+        col = mix(col, uFoam, clamp(caus,0.0,1.0) * shallowW * 0.3);
 
         // Espuma: borde fino + bandas animadas que avanzan hacia la orilla
         float n = vnoise(vWorld.xz*1.7 + uTime*0.4);

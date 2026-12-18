@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RegionContext, RegionModule } from '../regionManager';
-import { Builder, TreeBatch, ferry, fishSchool, laundryLine } from '../propsFactory';
-import { Tex } from '../../textures/proceduralTextures';
+import { Builder, TreeBatch, leafCardCluster, leafMaterial, ferry, fishSchool, laundryLine } from '../propsFactory';
+import { Tex, Painted } from '../../textures/proceduralTextures';
 import { Surface, rectCollider } from '../worldTypes';
 import { palm, smoothstep, terrainMesh, vnoise2, hash2 } from './islandKit';
 import { createWaterMaterial } from '../../shaders/waterShader';
@@ -80,13 +80,13 @@ export class FloridaSprings extends RegionModule {
     const bark = b.tex(Tex.bark());
     const tr = b.cyl(0.35 * s, 0.6 * s, 3 * s, bark, x, y, z, 7); tr.rotation.z = 0.15;
     for (let i = 0; i < 3; i++) { const br = b.cyl(0.15 * s, 0.3 * s, 3.4 * s, bark, x, y + 2.6 * s, z, 5); br.rotation.set(Math.cos(i * 2.1) * 1.0, 0, Math.sin(i * 2.1) * 1.0); }
-    const leaf = new THREE.MeshLambertMaterial({ map: Tex.leaves('#d4dfca'), color: '#2f6a35', flatShading: true });
-    for (let i = 0; i < 5; i++) {
-      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1.8 * s, 0), leaf);
-      m.position.set(x + Math.cos(i * 1.3) * 2 * s, y + 4.2 * s + (i % 2) * 0.6, z + Math.sin(i * 1.3) * 2 * s); m.scale.y = 0.6;
-      m.castShadow = m.receiveShadow = true; b.parent.add(m);
-    }
-    const mossM = b.mat('moss', { color: '#7A8E80', side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+    const puffs: number[][] = [];
+    for (let i = 0; i < 6; i++) puffs.push([x + Math.cos(i * 1.3) * 2 * s, y + 4.2 * s + (i % 2) * 0.6, z + Math.sin(i * 1.3) * 2 * s, 1.7 * s]);
+    const canopy = new THREE.Mesh(leafCardCluster(puffs, 7, Math.round(x * 7 + z)), leafMaterial());
+    canopy.scale.y = 0.75; canopy.position.y = y * 0.25 + 1 * s;
+    (canopy.material as THREE.MeshLambertMaterial).color.set('#cfe0b8');
+    canopy.castShadow = canopy.receiveShadow = true; b.parent.add(canopy);
+    const mossM = b.mat('moss', { color: '#c8d4c0', map: Painted.moss(), side: THREE.DoubleSide, alphaTest: 0.4 });
     for (let i = 0; i < 9; i++) {
       const g = new THREE.PlaneGeometry(0.5, 1.6 + (i % 3) * 0.6); g.translate(0, -0.8, 0);
       const m = b.mesh(g, mossM, x + Math.cos(i * 0.7) * 2.2 * s, y + 3.8 * s, z + Math.sin(i * 0.7) * 2.2 * s, i, undefined, 0);
@@ -190,7 +190,8 @@ export class FloridaSprings extends RegionModule {
     for (let i = 0; i < 6; i++) {
       const cx = x - 8 + (i % 3) * 3, cz = z - 10 + i * 5;
       b.cyl(0.25, 0.8, 9, b.tex(Tex.bark()), cx, -1, cz, 7);
-      b.mesh(new THREE.ConeGeometry(1.8, 4, 6).translate(0, 2, 0), b.col('#4a6a3a'), cx, 6, cz);
+      const cp = new THREE.Mesh(leafCardCluster([[0, 7, 0, 1.6], [0, 8.6, 0, 1.3], [0, 9.9, 0, 0.9]], 6, i + 5), leafMaterial());
+      cp.position.set(cx, 0, cz); (cp.material as THREE.MeshLambertMaterial).color.set('#b8cc98'); cp.castShadow = true; b.parent.add(cp);
     }
   }
 

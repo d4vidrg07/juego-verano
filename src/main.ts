@@ -98,7 +98,7 @@ function travel(i: number) {
 /* ------------------------------------------------------------------ entrada */
 let started = false;
 hud.start.addEventListener('click', () => {
-  started = true; hud.start.style.display = 'none';
+  started = true; hud.start.style.display = 'none'; hud.showControls();
   audio.start();
   lockPointer();
   hud.toast('Región 1 — Costa de Shonan', 3000);
@@ -156,6 +156,7 @@ window.addEventListener('keydown', (e) => {
     case 'KeyT': hud.toast('🕒 ' + time.cycle()); break;
     case 'KeyP': hud.toast('Resolución: ' + retro.cycleMode(camera)); break;
     case 'KeyM': hud.toast(audio.toggleMute() ? '🔇 Sonido desactivado' : '🔊 Sonido activado'); break;
+    case 'KeyH': hud.toggleControls(); break;
     case 'KeyC': capturePostcard(); break;
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': {
       const pc = region.postcards[Number(e.key) - 1];

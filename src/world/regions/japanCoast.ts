@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RegionContext, RegionModule } from '../regionManager';
-import { Builder, TreeBatch, addAO, bicycle, fishSchool, guardrail, gulls, loneFigure, powerPole, vendingMachine, ferry } from '../propsFactory';
-import { Tex, makeTex } from '../../textures/proceduralTextures';
+import { Builder, TreeBatch, addAO, bushCards, bushMaterial, leafCardCluster, leafMaterial, mergeGeos, bicycle, fishSchool, guardrail, gulls, loneFigure, powerPole, vendingMachine, ferry } from '../propsFactory';
+import { Tex, makeTex, Painted } from '../../textures/proceduralTextures';
+import { createSplatMaterial } from '../../shaders/splatMaterial';
 import { Collider, Surface, rectCollider } from '../worldTypes';
 
 /* -------------------------------------------------------------------------- geografía */
@@ -33,6 +34,8 @@ const BUMPS = [
   { x: 46, z: 104, r: 17, h: 15 },
   { x: 40, z: -168, r: 24, h: 17 },
 ];
+
+function roofCapM(b: Builder, roof: string) { return b.mat('roofCap' + roof, { color: new THREE.Color(roof).multiplyScalar(0.8).getStyle() }); }
 
 export class JapanCoast extends RegionModule {
   id = 0;
@@ -135,8 +138,9 @@ export class JapanCoast extends RegionModule {
     geo.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
     const pos = geo.attributes.position;
     const cols = new Float32Array(pos.count * 3);
-    const sand = new THREE.Color(this.sandColor), wetSand = new THREE.Color('#9a8a6a'), grass = new THREE.Color('#82CA32'), forest = new THREE.Color('#2c6a2a');
-    const town = new THREE.Color('#9b9a8c'), wall = new THREE.Color('#767B82'), seabed = new THREE.Color('#d6c79c');
+    // Pesos de mezcla: césped, arena, tierra/gravilla, roca. El color de vértice es tinte + AO.
+    const splat = new Float32Array(pos.count * 4);
+    const forestTint = new THREE.Color('#7a9a86'), white = new THREE.Color(1, 1, 1), wetTint = new THREE.Color('#b8b0a0');
     const c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
@@ -144,23 +148,23 @@ export class JapanCoast extends RegionModule {
       pos.setY(i, y);
       const d = x - coastX(z);
       const n = vnoise(x * 0.3, z * 0.3);
-      if (y > GROUND + 0.3 && d < 0) c.copy(grass).lerp(forest, Math.min(1, (y - GROUND) / 6) * 0.8 + n * 0.2);
-      else if (d < 0) c.copy(town).lerp(grass, n > 0.62 ? 0.6 : 0.1);
-      else if (d < 2.5) c.copy(wall);
-      else if (y > 0.05) c.copy(sand).lerp(wetSand, y < 0.25 ? 0.6 : 0);
-      else c.copy(seabed).lerp(sand, 0.3);
-      for (const bm of BUMPS) if (Math.hypot(x - bm.x, z - bm.z) < bm.r) c.lerp(y > 1.5 ? forest : new THREE.Color('#4a4f57'), 0.85);
-      c.multiplyScalar(0.92 + n * 0.16);
+      const slope = Math.abs(this.terrainHeight(x + 1, z) - this.terrainHeight(x - 1, z)) + Math.abs(this.terrainHeight(x, z + 1) - this.terrainHeight(x, z - 1));
+      let gw = 0, sw = 0, dw = 0, rw = 0;
+      c.copy(white);
+      if (y > GROUND + 0.3 && d < 0) { gw = 1; dw = 0.25; c.lerp(forestTint, Math.min(1, (y - GROUND) / 6) * 0.7 + n * 0.15); if (slope > 2.2) { rw = 1.1; gw = 0.4; } }
+      else if (d < 0) { dw = 1; gw = n > 0.55 ? 1.0 : 0.45; }
+      else if (d < 2.5) { rw = 1; dw = 0.3; }
+      else if (y > 0.05) { sw = 1; if (y < 0.25) c.copy(wetTint); }
+      else { sw = 1; c.setRGB(0.9, 0.88, 0.8); }
+      for (const bm of BUMPS) if (Math.hypot(x - bm.x, z - bm.z) < bm.r) { if (y > 1.5) { gw = 1; rw = slope > 1.6 ? 1 : 0.3; sw = 0; dw = 0; c.lerp(forestTint, 0.6); } else { rw = 1; gw = sw = dw = 0; } }
+      c.multiplyScalar(0.94 + n * 0.12);
       cols.set([c.r, c.g, c.b], i * 3);
+      splat.set([gw, sw, dw, rw], i * 4);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geo.setAttribute('splat', new THREE.BufferAttribute(splat, 4));
     geo.computeVertexNormals();
-    const tex = makeTex('groundDetail', 64, 64, (g, w, h) => {
-      g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 700; i++) { const v = 200 + Math.random() * 55; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-    });
-    tex.repeat.set((x1 - x0) / 4, (z1 - z0) / 4);
-    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, vertexColors: true }));
+    const m = new THREE.Mesh(geo, createSplatMaterial([Painted.grass(), Painted.sand(this.sandColor), Painted.dirt(), Painted.stones('#8a8a84', 'terrainRock', true)], [3.5, 5, 4, 5]));
     m.receiveShadow = true;
     b.parent.add(m);
 
@@ -205,8 +209,10 @@ export class JapanCoast extends RegionModule {
     const asphalt = b.tex(Tex.asphalt());
     const yR = () => GROUND + 0.03;
     this.ribbon(b, roadX, 6, -140, 130, 1, yR, asphalt, 6);
-    const white = new THREE.MeshLambertMaterial({ color: '#f4f4f0', polygonOffset: true, polygonOffsetFactor: -2 });
-    const yellow = new THREE.MeshLambertMaterial({ color: '#F2B705', polygonOffset: true, polygonOffsetFactor: -2 });
+    // pintura gastada y algo desaturada
+    const worn = Painted.wornPaint();
+    const white = new THREE.MeshLambertMaterial({ color: '#e6e4da', map: worn, alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2 });
+    const yellow = new THREE.MeshLambertMaterial({ color: '#dcb04c', map: worn, alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2 });
     const yL = () => GROUND + 0.05;
     this.ribbon(b, (z) => roadX(z) - 2.75, 0.15, -140, 130, 1, yL, white);
     this.ribbon(b, (z) => roadX(z) + 2.75, 0.15, -140, 130, 1, yL, white);
@@ -378,7 +384,9 @@ export class JapanCoast extends RegionModule {
   private buildStation(b: Builder) {
     const z0 = -82, z1 = -49, x0 = -1.2, x1 = 1.75, top = GROUND + 0.95;
     const conc = b.tex(Tex.concrete('#8e9298', 'platform'));
-    b.box(x1 - x0, top - GROUND, z1 - z0, conc, (x0 + x1) / 2, GROUND, (z0 + z1) / 2, 0, undefined, 2);
+    // muro de mampostería con losa de baldosas que vuela sobre él (canto en relieve)
+    b.box(x1 - x0 - 0.1, top - GROUND - 0.14, z1 - z0 - 0.1, b.tex(Painted.stones('#a8a294', 'platformWall', false)), (x0 + x1) / 2, GROUND, (z0 + z1) / 2, 0, undefined, 1.6);
+    b.box(x1 - x0 + 0.1, 0.16, z1 - z0 + 0.1, b.tex(Painted.paving('#bcb6a6', 64)), (x0 + x1) / 2, top - 0.16, (z0 + z1) / 2, 0, undefined, 2.2);
     this.colliders.push(rectCollider(x0, x1, GROUND - 1, top, z0, z1, 'concrete'));
     // Rampa de acceso al norte
     this.colliders.push(rectCollider(x0, x1, GROUND - 1, top, z1, z1 + 4, 'concrete', { ramp: { axis: 'z', from: top, to: GROUND + 0.05 } }));
@@ -449,6 +457,17 @@ export class JapanCoast extends RegionModule {
       b.box(w, H - fh, d, wallM, 0, fh, 0, 0, g, 3);
     } else b.box(w, H, d, wallM, 0, 0, 0, 0, g, 3);
     b.box(w + 0.1, 0.12, d + 0.1, b.col('#6d5a48'), 0, fh, 0, 0, g); // imposta entre plantas
+    // zócalo de piedra oscura con la base ennegrecida
+    b.box(w + 0.1, 0.55, d + 0.1, b.tex(Painted.stones('#7a746a', 'plinth', false)), 0, -0.05, 0, 0, g, 1.2);
+    // vigas de esquina vistas
+    const beamM = b.tex(Tex.wood('#4a3628', 'beam'));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(0.2, H, 0.2, beamM, sx * (w / 2 + 0.02), 0, sz * (d / 2 + 0.02), 0, g);
+    // aleros con cabios: tabla frontal (fascia), caballete y bajante de pluviales
+    const fasciaM = b.col('#3a3230');
+    for (const sz of [-1, 1]) b.box(w + 1.25, 0.18, 0.1, fasciaM, 0, H - 0.17, sz * (d + 1.3) / 2, 0, g);
+    b.box(w + 1.3, 0.2, 0.34, roofCapM(b, opts.roof ?? '#303740'), 0, H + 1.5, 0, 0, g);
+    for (let i = 0; i <= Math.floor(w / 0.9); i++) b.box(0.08, 0.1, 0.62, fasciaM, -w / 2 + i * 0.9, H - 0.1, d / 2 + 0.31, 0, g);
+    b.cyl(0.05, 0.05, H, b.col('#8a9096'), w / 2 + 0.12, 0, d / 2 + 0.12, 6, g);
     const roofM = b.mat('roof' + (opts.roof ?? '#303740'), { map: Tex.kawara(opts.roof ?? '#303740'), side: THREE.DoubleSide });
     if (opts.roofType === 'hip') b.hip(w + 1.2, d + 1.2, 1.5, roofM, 0, H, 0, 0, g, 0.25);
     else b.gable(w + 1.2, d + 1.3, 1.6, roofM, 0, H, 0, 0, g);
@@ -458,6 +477,12 @@ export class JapanCoast extends RegionModule {
       const wx = -w / 2 + 1.3 + i * 2.6;
       if (f === 0 && i === 0) { b.box(1, 2.1, 0.06, b.col('#4a3a2c'), wx, 0, d / 2 + 0.02, 0, g); continue; } // puerta
       b.plane(1.1, 1.0, winM, wx, f * fh + 1.6, d / 2 + 0.03, 0, g);
+      // marco en relieve, alféizar y reja/contraventana
+      const frM = b.col('#e8e4da');
+      b.box(1.26, 0.08, 0.12, frM, wx, f * fh + 2.1, d / 2 + 0.05, 0, g);
+      b.box(1.3, 0.07, 0.22, frM, wx, f * fh + 1.04, d / 2 + 0.1, 0, g);
+      for (const sx of [-1, 1]) b.box(0.08, 1.06, 0.12, frM, wx + sx * 0.59, f * fh + 1.06, d / 2 + 0.05, 0, g);
+      if (f > 0 && (i + f) % 2 === 0) for (let k = 0; k < 5; k++) b.box(0.03, 0.5, 0.03, b.col('#6a6e74'), wx - 0.5 + k * 0.25, f * fh + 1.12, d / 2 + 0.18, 0, g);
     }
     if (opts.balcony) {
       b.box(w * 0.7, 0.12, 1.0, woodM, 0, fh + 0.05, d / 2 + 0.5, 0, g);
@@ -501,11 +526,17 @@ export class JapanCoast extends RegionModule {
     for (const z of [3, 20, 44, 80, 96]) this.house(b, wx(z) - 12, z, 7, 6, 2, { wall: '#e0d0aa', roof: z % 2 ? '#1F5E5B' : '#303740' });
     bicycle(b, wx(13) + 2.2, GROUND + 0.12, 9.5, 0.3, '#3a6fd8');
     // Muretes de bloque y setos en los jardines
-    const hedge = b.col('#3f7d2c');
+    const blockM = b.tex(Painted.concrete('#b4b2aa', 'blockWall'));
     for (const z of [-100, -40, 5, 30, 64, 92]) {
       if (z > -45 && z < -25) continue;
-      b.box(0.9, 0.9, 3.5, hedge, wx(z) + 2.5, GROUND + 0.1, z);
+      b.box(0.5, 0.8, 4, blockM, wx(z) + 2.5, GROUND, z, 0, undefined, 1.2);
+      b.box(0.6, 0.08, 4.1, b.col('#8a8a84'), wx(z) + 2.5, GROUND + 0.8, z);
+      // seto de hojas que rebosa por encima del murete y cuelga hacia la calle
+      this.shrub(b, wx(z) + 2.3, GROUND + 0.8, z, 4, 0.75);
+      this.hangingFoliage(b, wx(z) + 2.8, GROUND + 0.85, z, 3.6);
     }
+    // arbustos al pie de las casas
+    for (const z of [-118, -75, -56, -46, 1, 14, 40, 74, 88, 102]) this.shrub(b, wx(z) + 2.2, GROUND, z + 2.6, 1.6, 0.6);
   }
 
   /* --------------------------------------------------------------- konbini */
@@ -538,7 +569,7 @@ export class JapanCoast extends RegionModule {
     b.mesh(cone, b.col('#e8301e'), x1 + 2.5, GROUND + 0.12, z0 + 0.5);
     for (let z = z0; z < z1 + 0.1; z += 1.1) b.box(0.08, 0.6, 0.08, b.col('#d9d9d2'), x1 + 3.0, GROUND + 0.12, z);
     b.box(0.06, 0.06, z1 - z0, b.col('#d9d9d2'), x1 + 3.0, GROUND + 0.62, cz);
-    for (const dz of [-3.5, 3.5]) { b.box(0.9, 0.45, 1.4, b.col('#6a5a4a'), x1 + 3.6, GROUND + 0.12, cz + dz); b.box(0.8, 0.5, 1.3, b.col('#3f8a33'), x1 + 3.6, GROUND + 0.57, cz + dz); }
+    for (const dz of [-3.5, 3.5]) { b.box(0.9, 0.45, 1.4, b.col('#6a5a4a'), x1 + 3.6, GROUND + 0.12, cz + dz); this.shrub(b, x1 + 3.6, GROUND + 0.5, cz + dz, 1.3, 0.5); }
     b.pointLight('#fff2dd', x1 + 3, GROUND + 3.2, cz, 16, 3.2, 1.0);
     b.pointLight('#ffd9a0', x1 + 2.3, GROUND + 4.4, z1 + 2.2, 8, 1.2, 0.4);
     this.sounds.push({ kind: 'hum', pos: new THREE.Vector3(x1, GROUND + 1, cz), radius: 16 });
@@ -651,14 +682,14 @@ export class JapanCoast extends RegionModule {
     this.sounds.push({ kind: 'furin', pos: furin.position.clone(), radius: 11 });
     // Pequeño jardín en la terraza de piedra
     b.mesh(new THREE.DodecahedronGeometry(0.5), b.col('#5d6268'), -15.6, top, -21.2);
-    b.box(1.2, 0.7, 1.2, b.col('#3f7d2c'), -16, top, -8.6);
+    this.shrub(b, -16, top, -8.6, 1.2, 0.6);
   }
 
   /* --------------------------------------------------------------- festival */
   private buildFestival(b: Builder) {
     const px0 = -30, px1 = -10.5, pz0 = -108, pz1 = -84;
-    const paving = new THREE.MeshLambertMaterial({ map: Tex.concrete('#a8a294', 'paving'), vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1 });
-    (paving.map as THREE.Texture).repeat.set(6, 8);
+    const paving = new THREE.MeshLambertMaterial({ map: Painted.paving('#c4baa4', 64), vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1 });
+    (paving.map as THREE.Texture).repeat.set(6, 7);
     const pv = b.plane(px1 - px0, pz1 - pz0, paving, (px0 + px1) / 2, GROUND + 0.04, (pz0 + pz1) / 2); pv.rotation.x = -Math.PI / 2;
     // Puestos yatai enfrentados
     const stripes: [string, string][] = [['#F2C21B', '#fffdf2'], ['#F28A2A', '#fffdf2'], ['#3a72d8', '#fffdf2'], ['#7fe0c2', '#fffdf2'], ['#d8262a', '#fffdf2']];
@@ -669,9 +700,17 @@ export class JapanCoast extends RegionModule {
         const st = stripes[k++ % stripes.length];
         const g = new THREE.Group(); g.position.set(x, GROUND, rowZ); g.rotation.y = face; b.parent.add(g);
         const wood = b.tex(Tex.wood('#6b4d34', 'yatai'));
-        b.box(3.2, 1.0, 1.1, wood, 0, 0, 0.4, 0, g);
-        b.box(3.3, 0.06, 1.2, b.col('#e9dcc0'), 0, 1.0, 0.4, 0, g);
-        for (const [dx, dz] of [[-1.55, -0.9], [1.55, -0.9], [-1.55, 1.0], [1.55, 1.0]]) b.box(0.1, 2.5, 0.1, wood, dx, 0, dz, 0, g);
+        // mostrador de tablones irregulares sobre zócalo oscuro, con encimera que vuela
+        b.box(3.2, 1.0, 1.1, b.tex(Tex.planks('#9a7450')), 0, 0, 0.4, 0, g, 1.1);
+        b.box(3.26, 0.16, 1.16, b.col('#3a2e26'), 0, 0, 0.4, 0, g);
+        b.box(3.4, 0.08, 1.3, b.tex(Tex.wood('#8a6a48', 'counterTop')), 0, 1.0, 0.45, 0, g);
+        for (let i = 0; i < 4; i++) b.box(0.08, 0.9, 0.05, b.col('#5a4232'), -1.2 + i * 0.8, 0.05, 0.97, 0, g); // listones
+        for (const [dx, dz] of [[-1.55, -0.9], [1.55, -0.9], [-1.55, 1.0], [1.55, 1.0]]) b.box(0.14, 2.5, 0.14, wood, dx, 0, dz, 0, g);
+        // bastidor del toldo: travesaños que dan profundidad
+        b.box(3.3, 0.12, 0.12, wood, 0, 2.38, 1.0, 0, g); b.box(3.3, 0.12, 0.12, wood, 0, 2.5, -0.9, 0, g);
+        for (const dx of [-1.55, 1.55]) b.box(0.1, 0.1, 2.0, wood, dx, 2.44, 0.05, 0, g);
+        // noren (cortinilla) a media altura del fondo
+        b.plane(1.4, 0.6, b.mat('noren' + (k % 3), { color: ['#2a3f7a', '#7a2a2a', '#2a5a3a'][k % 3], side: THREE.DoubleSide }), 0.6, 2.0, -0.86, 0, g);
         b.box(3.2, 2.3, 0.06, glowIn, 0, 0.1, -0.9, 0, g);
         const aw = b.mat('awn' + st[0], { map: Tex.stripes(st[0], st[1], 10), side: THREE.DoubleSide });
         const awn = b.plane(3.6, 2.4, aw, 0, 2.55, 0.15, 0, g); awn.rotation.x = -Math.PI / 2 + 0.25; awn.castShadow = true;
@@ -822,11 +861,11 @@ export class JapanCoast extends RegionModule {
       for (let i = 0; i < 6; i++) b.box(0.55, GROUND - 0.6 - i * 0.24 + 0.1, 2, b.tex(Tex.concrete('#9a9ea4', 'stairs')), c + 0.2 + i * 0.5, 0.5, z);
     }
     // Hierbas de duna
-    const tuft = new THREE.ConeGeometry(0.25, 0.6, 4); tuft.translate(0, 0.3, 0);
+    const tuft = bushCards(0.9, 0.7), bushMat = bushMaterial();
     for (let i = 0; i < 40; i++) {
       const z = -125 + rr(s++) * 245, x = coastX(z) + 3 + rr(s++) * 4;
       if (this.terrainHeight(x, z) < 0.25) continue;
-      b.mesh(tuft.clone(), b.col('#7fa846'), x, this.terrainHeight(x, z), z, 0, undefined, 0.4).castShadow = false;
+      b.mesh(tuft, bushMat, x, this.terrainHeight(x, z), z, rr(s++) * 3, undefined, 0).castShadow = false;
     }
   }
 
@@ -874,6 +913,31 @@ export class JapanCoast extends RegionModule {
   }
 
   /* --------------------------------------------------------------- vegetación */
+  /** Arbusto/seto de tarjetas de hojas cruzadas. */
+  shrub(b: Builder, x: number, y: number, z: number, len: number, r: number) {
+    const puffs: number[][] = [];
+    const n = Math.max(2, Math.round(len / (r * 1.2)));
+    for (let i = 0; i < n; i++) puffs.push([0, r * 0.8 + (i % 2) * 0.12, -len / 2 + (i + 0.5) * len / n, r]);
+    const m = new THREE.Mesh(leafCardCluster(puffs, 6, Math.round(x * 13 + z * 7)), leafMaterial());
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; b.parent.add(m);
+  }
+  /** Tarjetas de follaje que cuelgan por el borde de un muro (hacia +X). */
+  hangingFoliage(b: Builder, x: number, y: number, z: number, len: number) {
+    const parts: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < Math.round(len / 0.45); i++) {
+      const h = 0.5 + hash(i * 3.1, z) * 0.6;
+      const g = new THREE.PlaneGeometry(0.6, h); g.translate(0, -h / 2, 0); g.rotateY(Math.PI / 2 + (hash(i, z) - 0.5) * 0.8);
+      g.rotateZ(-0.12); g.translate(0, 0, -len / 2 + i * 0.45 + 0.2);
+      parts.push(g);
+    }
+    const g = mergeGeos(parts);
+    const pos = g.attributes.position; const cols = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) { const t = 1 + pos.getY(i) * 0.6; cols.set([0.7 * t + 0.25, 0.75 * t + 0.22, 0.8 * t + 0.15], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    const m = new THREE.Mesh(g, leafMaterial(Painted.leaves(['#2a5e26', '#3a7a2e', '#4f9634', '#6aae3e', '#204a1e'], 'hang')));
+    m.position.set(x, y, z); b.parent.add(m);
+  }
+
   private buildTrees(b: Builder) {
     const trees = new TreeBatch();
     const rr = (a: number, c: number) => hash(a * 1.3, c * 0.7);

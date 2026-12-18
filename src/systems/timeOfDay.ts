@@ -16,22 +16,22 @@ interface Preset {
 export const PRESETS: Preset[] = [
   {
     name: 'Día', top: '#062BB5', horizon: '#4DA6FF', cloudLit: '#F5F9FF', cloudShade: '#6F92D6',
-    sun: [0.55, 0.62, 0.35], sunColor: '#fff4e0', sunIntensity: 2.3, sunSize: 1, moon: 0,
-    hemiSky: '#4DA6FF', hemiGround: '#3B4D7A', hemiIntensity: 1.25,
-    fog: '#8AB8E6', fogDensity: 0.0042, shallow: '#18C8EC', deep: '#084094', foam: '#F2FCFF', sparkle: 1,
+    sun: [0.5, 0.78, 0.38], sunColor: '#fff0d2', sunIntensity: 2.5, sunSize: 1, moon: 0,
+    hemiSky: '#a9d0ff', hemiGround: '#7d7f96', hemiIntensity: 1.75,
+    fog: '#9cc6f0', fogDensity: 0.0026, shallow: '#18C8EC', deep: '#084094', foam: '#F2FCFF', sparkle: 1,
     stars: 0, lights: 'day', cumulus: '#ffffff',
   },
   {
     name: 'Atardecer · Festival', top: '#1F327A', horizon: '#F29A52', cloudLit: '#ffd2b0', cloudShade: '#5b5f9e',
     sun: [0.75, 0.12, -0.35], sunColor: '#ffb070', sunIntensity: 1.5, sunSize: 1.6, moon: 0,
-    hemiSky: '#6a74c4', hemiGround: '#3a3466', hemiIntensity: 1.0,
+    hemiSky: '#8a8ed8', hemiGround: '#5a4a6e', hemiIntensity: 1.35,
     fog: '#b98aa0', fogDensity: 0.0048, shallow: '#2aa6c8', deep: '#1b3a86', foam: '#ffe6d6', sparkle: 0.7,
     stars: 0.15, lights: 'dusk', cumulus: '#ffc9a8',
   },
   {
     name: 'Noche · Konbini', top: '#071E5C', horizon: '#1d3f8f', cloudLit: '#7B9CD6', cloudShade: '#385594',
     sun: [-0.35, 0.55, 0.6], sunColor: '#d8e4ff', sunIntensity: 0.55, sunSize: 0.6, moon: 1,
-    hemiSky: '#3654a8', hemiGround: '#1a2448', hemiIntensity: 0.62,
+    hemiSky: '#4a68c0', hemiGround: '#26305a', hemiIntensity: 0.85,
     fog: '#14306e', fogDensity: 0.0055, shallow: '#1a5fa0', deep: '#0A2259', foam: '#a9c6ff', sparkle: 0.35,
     stars: 1, lights: 'night', cumulus: '#6d86c4',
   },
@@ -56,7 +56,9 @@ export class TimeOfDay {
   constructor(scene: THREE.Scene) {
     this.sun = new THREE.DirectionalLight(0xffffff, 2.5);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.radius = 3;
+    this.sun.shadow.intensity = 0.62;
     const sc = this.sun.shadow.camera;
     sc.left = -38; sc.right = 38; sc.top = 38; sc.bottom = -38; sc.near = 1; sc.far = 200;
     this.sun.shadow.bias = -0.0006;

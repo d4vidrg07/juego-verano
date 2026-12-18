@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RegionContext, RegionModule } from '../regionManager';
-import { Builder, TreeBatch, bicycle, ferry, fishSchool, gulls, laundryLine } from '../propsFactory';
+import { Builder, TreeBatch, leafCardCluster, leafMaterial, bicycle, ferry, fishSchool, gulls, laundryLine } from '../propsFactory';
 import { Tex } from '../../textures/proceduralTextures';
 import { Surface, rectCollider } from '../worldTypes';
 import { hash2, sailboat, shoreProfile, smoothstep, terrainMesh, vnoise2, palm } from './islandKit';
@@ -188,13 +188,10 @@ export class EastAsiaHarbor extends RegionModule {
     const bark = b.tex(Tex.bark());
     b.cyl(0.9, 1.4, 6, bark, bx, y, bz, 10);
     for (let i = 0; i < 5; i++) { const br = b.cyl(0.3, 0.45, 5, bark, bx, y + 4, bz, 6); br.rotation.set(Math.cos(i * 1.3) * 0.9, 0, Math.sin(i * 1.3) * 0.9); }
-    const leaf = new THREE.MeshLambertMaterial({ map: Tex.leaves('#d4dfca'), color: '#2f7a3a', flatShading: true });
-    for (let i = 0; i < 9; i++) {
-      const a = i * 0.7, r = 2 + (i % 3) * 1.6;
-      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(2.4 + (i % 2), 0), leaf);
-      m.position.set(bx + Math.cos(a) * r, y + 7 + (i % 3) * 0.8, bz + Math.sin(a) * r); m.castShadow = true; m.receiveShadow = true;
-      b.parent.add(m);
-    }
+    const puffs: number[][] = [];
+    for (let i = 0; i < 11; i++) { const a = i * 0.7, r = 1.5 + (i % 3) * 1.7; puffs.push([bx + Math.cos(a) * r, y + 7 + (i % 3) * 0.8, bz + Math.sin(a) * r, 2.3 + (i % 2)]); }
+    const canopy = new THREE.Mesh(leafCardCluster(puffs, 9, 3), leafMaterial());
+    canopy.castShadow = canopy.receiveShadow = true; b.parent.add(canopy);
     const roots: THREE.Mesh[] = [];
     for (let i = 0; i < 26; i++) {
       const a = i * 2.4, r = 1.5 + (i % 5) * 0.9, len = 2.5 + (i % 4);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Tex } from '../textures/proceduralTextures';
+import { Tex, Painted } from '../textures/proceduralTextures';
 import { RegionModule } from './regionManager';
 import { Surface, rectCollider } from './worldTypes';
 
@@ -16,8 +16,13 @@ export function addAO(geo: THREE.BufferGeometry, strength = 0.28) {
   const cols = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const t = (pos.getY(i) - bb.min.y) / hgt;
-    const v = 1 - strength * (1 - Math.min(1, t * 2.2));
-    cols[i * 3] = v * 0.97; cols[i * 3 + 1] = v * 0.98; cols[i * 3 + 2] = v;
+    // AO horneado: base oscurecida con un marrón azulado frío, partes altas ligeramente cálidas
+    const k = 1 - Math.min(1, t * 2.0);
+    const v = 1 - strength * 1.25 * k * k;
+    const warm = Math.max(0, t - 0.55) * 0.12;
+    cols[i * 3] = Math.min(1, v * (0.94 + 0.03 * (1 - k)) + warm);
+    cols[i * 3 + 1] = Math.min(1, v * (0.95 + 0.03 * (1 - k)) + warm * 0.7);
+    cols[i * 3 + 2] = Math.min(1, v * (1.0) + warm * 0.2);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   return geo;
@@ -163,6 +168,66 @@ function scaleBoxUV(g: THREE.BoxGeometry, w: number, h: number, d: number, s: nu
   uv.needsUpdate = true;
 }
 
+/* ---------------------------------------------------------------- Follaje con tarjetas */
+const WHITE = new THREE.Color(1, 1, 1);
+/** Material de tarjetas de hojas pintadas con recorte alfa (estilo PS2). */
+export function leafMaterial(map?: THREE.Texture) {
+  return new THREE.MeshLambertMaterial({ map: map ?? Painted.leaves(), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true });
+}
+/**
+ * Copa hecha de muchas tarjetas cruzadas con hojas pintadas. Las normales apuntan hacia fuera
+ * del centro de la copa para que se ilumine como un volumen redondeado y no como planos sueltos.
+ * Los colores de vértice hornean la oclusión: interior y base azulados, cima más cálida.
+ */
+export function leafCardCluster(puffs: number[][], cardsPerPuff = 6, seed = 1) {
+  let r = (Math.abs(Math.round(seed)) * 9301 + 49297) % 233280;
+  const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [];
+  let cy = 0, miny = Infinity, maxy = -Infinity;
+  for (const p of puffs) { cy += p[1] / puffs.length; miny = Math.min(miny, p[1] - p[3]); maxy = Math.max(maxy, p[1] + p[3]); }
+  const cx = puffs.reduce((a, p) => a + p[0], 0) / puffs.length, cz = puffs.reduce((a, p) => a + p[2], 0) / puffs.length;
+  const v = new THREE.Vector3(), n = new THREE.Vector3();
+  const quat = new THREE.Quaternion(), e = new THREE.Euler();
+  for (const [px, py, pz, pr] of puffs) {
+    for (let k = 0; k < cardsPerPuff; k++) {
+      const size = pr * (1.15 + rnd() * 0.5);
+      // centro de la tarjeta distribuido en la esfera del racimo
+      const th = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1), d = pr * (0.25 + rnd() * 0.45);
+      const ox = px + Math.sin(ph) * Math.cos(th) * d, oy = py + Math.cos(ph) * d * 0.8, oz = pz + Math.sin(ph) * Math.sin(th) * d;
+      e.set((rnd() - 0.5) * 1.6, rnd() * Math.PI, (rnd() - 0.5) * 0.8); quat.setFromEuler(e);
+      const corners = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, -1, 0, 0], [1, 1, 1, 1], [-1, 1, 0, 1]];
+      for (const [qx, qy, u, w] of corners) {
+        v.set(qx * size / 2, qy * size / 2, 0).applyQuaternion(quat).add(new THREE.Vector3(ox, oy, oz));
+        pos.push(v.x, v.y, v.z); uv.push(u, w);
+        n.set(v.x - cx, (v.y - cy) * 0.8 + 0.6, v.z - cz).normalize();
+        nor.push(n.x, n.y, n.z);
+        const t = THREE.MathUtils.clamp((v.y - miny) / (maxy - miny), 0, 1);
+        const radial = Math.min(1, Math.hypot(v.x - cx, v.z - cz) / (pr * 1.6));
+        const ao = 0.55 + 0.45 * Math.min(1, t * 0.8 + radial * 0.5);
+        col.push(ao * (0.88 + t * 0.14), ao * (0.92 + t * 0.1), ao * (1.02 - t * 0.1));
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
+/** Matojo de hierba: tres tarjetas verticales cruzadas con hierba pintada. */
+export function bushCards(w = 1, h = 0.8) {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 3; i++) { const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2, 0); g.rotateY(i * Math.PI / 3); parts.push(g); }
+  const g = mergeGeos(parts);
+  const pos = g.attributes.position; const cols = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) { const t = pos.getY(i) / h; cols[i * 3] = 0.62 + t * 0.42; cols[i * 3 + 1] = 0.68 + t * 0.34; cols[i * 3 + 2] = 0.78 + t * 0.2; }
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  return g;
+}
+export function bushMaterial() { return leafMaterial(Painted.bush()); }
+
 /* ---------------------------------------------------------------- Árboles instanciados */
 
 export class TreeBatch {
@@ -173,22 +238,11 @@ export class TreeBatch {
     if (!this.items.length) return;
     const n = this.items.length;
     const trunkGeo = addAO(new THREE.CylinderGeometry(0.16, 0.28, 2.4, 6).translate(0, 1.2, 0), 0.3);
-    const canopyParts: THREE.BufferGeometry[] = [];
-    const puff = (x: number, y: number, z: number, r: number) => {
-      const g = new THREE.IcosahedronGeometry(r, 0).translate(x, y, z);
-      canopyParts.push(g.toNonIndexed());
-    };
-    puff(0, 3.2, 0, 1.7); puff(0.9, 2.7, 0.4, 1.2); puff(-0.8, 2.8, -0.5, 1.25); puff(0.1, 4.2, 0.2, 1.1); puff(-0.3, 2.6, 0.9, 1.0);
-    const canopyGeo = mergeGeos(canopyParts);
-    // Sombreado de copa: arriba más claro, abajo azulado
-    const pos = canopyGeo.attributes.position; const cols = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      const t = THREE.MathUtils.clamp((pos.getY(i) - 1.6) / 3.6, 0, 1);
-      cols[i * 3] = 0.55 + t * 0.6; cols[i * 3 + 1] = 0.62 + t * 0.5; cols[i * 3 + 2] = 0.78 + t * 0.3;
-    }
-    canopyGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    const canopyGeo = leafCardCluster([
+      [0, 3.3, 0, 1.75], [0.95, 2.8, 0.45, 1.25], [-0.85, 2.9, -0.5, 1.3], [0.1, 4.3, 0.2, 1.15], [-0.35, 2.7, 0.95, 1.05], [0.5, 3.6, -0.8, 1.0],
+    ], 7);
     const trunk = new THREE.InstancedMesh(trunkGeo, b.tex(Tex.bark()), n);
-    const canopy = new THREE.InstancedMesh(canopyGeo, new THREE.MeshLambertMaterial({ map: Tex.leaves('#d4dfca'), vertexColors: true, flatShading: true }), n);
+    const canopy = new THREE.InstancedMesh(canopyGeo, leafMaterial(), n);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
     const c = new THREE.Color();
     this.items.forEach((it, i) => {
@@ -197,7 +251,7 @@ export class TreeBatch {
       p.set(it.x, it.y - 0.1, it.z);
       m.compose(p, q, s);
       trunk.setMatrixAt(i, m); canopy.setMatrixAt(i, m);
-      c.set(palette[i % palette.length]);
+      c.set(palette[i % palette.length]).lerp(WHITE, 0.72);
       canopy.setColorAt(i, c);
     });
     trunk.castShadow = canopy.castShadow = true;
@@ -206,7 +260,8 @@ export class TreeBatch {
   }
 }
 
-export function mergeGeos(list: THREE.BufferGeometry[]) {
+export function mergeGeos(list0: THREE.BufferGeometry[]) {
+  const list = list0.map((g) => (g.index ? g.toNonIndexed() : g));
   let count = 0;
   for (const g of list) count += g.attributes.position.count;
   const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), uv = new Float32Array(count * 2);

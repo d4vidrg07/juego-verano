@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 
 /**
  * Pipeline retro PS2: se renderiza a un canvas de baja resolución interna (480x360 por
@@ -12,17 +13,18 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
  * gradación final (saturación, contraste, cuantización y dithering Bayer 4x4).
  */
 export const RESOLUTION_MODES = [
-  { name: 'PS2 Retro (480x360)', height: 360 },
-  { name: 'PS2 Alta (640x480)', height: 480 },
-  { name: 'HD Nativo', height: 0 },
+  // smooth: escalado bilineal + FXAA (sin píxeles gordos), como la salida de una PS2 por componentes
+  { name: 'PS2 (480p suavizado)', height: 480, smooth: true },
+  { name: 'PS2 HD Remaster', height: 0, smooth: true },
+  { name: 'PS2 Retro (480x360 pixelado)', height: 360, smooth: false },
 ];
 
 const FinalShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     uResolution: { value: new THREE.Vector2(480, 360) },
-    uSaturation: { value: 1.18 },
-    uContrast: { value: 1.08 },
+    uSaturation: { value: 1.16 },
+    uContrast: { value: 1.04 },
     uDither: { value: 1.0 },
   },
   vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
@@ -45,8 +47,10 @@ const FinalShader = {
       c = (c - 0.5) * uContrast + 0.5;
       // Cuantización ligera (~5-6 bits por canal) con dithering ordenado muy sutil
       float levels = 48.0;
-      c += bayer4(gl_FragCoord.xy) / levels * uDither;
-      c = floor(c * levels + 0.5) / levels;
+      if(uDither > 0.0){
+        c += bayer4(gl_FragCoord.xy) / levels * uDither;
+        c = floor(c * levels + 0.5) / levels;
+      }
       gl_FragColor = vec4(clamp(c,0.0,1.0), 1.0);
     }`,
 };
@@ -57,6 +61,7 @@ export class RetroRenderer {
   renderPass: RenderPass;
   bloom: UnrealBloomPass;
   final: ShaderPass;
+  fxaa: ShaderPass;
   modeIndex = 0;
   width = 480; height = 360;
   private captureCb: ((url: string) => void) | null = null;
@@ -65,7 +70,7 @@ export class RetroRenderer {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.composer = new EffectComposer(this.renderer);
@@ -76,6 +81,8 @@ export class RetroRenderer {
     this.composer.addPass(new OutputPass());
     this.final = new ShaderPass(FinalShader);
     this.composer.addPass(this.final);
+    this.fxaa = new ShaderPass(FXAAShader);
+    this.composer.addPass(this.fxaa);
     this.resize(camera);
   }
 
@@ -89,14 +96,17 @@ export class RetroRenderer {
     const vw = window.innerWidth, vh = window.innerHeight;
     const aspect = vw / vh;
     const mode = RESOLUTION_MODES[this.modeIndex];
-    const h = mode.height === 0 ? Math.min(vh * Math.min(window.devicePixelRatio, 2), 1440) : mode.height;
+    const h = mode.height === 0 ? Math.min(vh * Math.min(window.devicePixelRatio, 1.5), 1200) : mode.height;
     this.height = Math.round(h);
     this.width = Math.round(h * aspect);
     this.renderer.setSize(this.width, this.height, false);
     this.composer.setSize(this.width, this.height);
     this.bloom.resolution.set(this.width, this.height);
     (this.final.uniforms.uResolution.value as THREE.Vector2).set(this.width, this.height);
-    this.final.uniforms.uDither.value = mode.height === 0 ? 0.0 : 1.0;
+    this.final.uniforms.uDither.value = mode.smooth ? 0.0 : 1.0;
+    this.fxaa.enabled = mode.smooth;
+    (this.fxaa.uniforms.resolution.value as THREE.Vector2).set(1 / this.width, 1 / this.height);
+    this.canvas.style.imageRendering = mode.smooth ? 'auto' : 'pixelated';
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
   }
