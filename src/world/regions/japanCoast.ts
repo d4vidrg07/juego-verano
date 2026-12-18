@@ -3,6 +3,7 @@ import { RegionContext, RegionModule } from '../regionManager';
 import { Builder, TreeBatch, addAO, bushCards, bushMaterial, leafCardCluster, leafMaterial, mergeGeos, bicycle, cat, postbox, laundryLine, fishSchool, guardrail, gulls, loneFigure, powerPole, vendingMachine, ferry } from '../propsFactory';
 import { Tex, makeTex, Painted } from '../../textures/proceduralTextures';
 import { createSplatMaterial } from '../../shaders/splatMaterial';
+import { createWaterMaterial, bakeDepthTexture } from '../../shaders/waterShader';
 import { Collider, Surface, rectCollider } from '../worldTypes';
 
 /* -------------------------------------------------------------------------- geografía */
@@ -16,6 +17,8 @@ const GROUND = 2;
 /** Vía doble: x del eje entre vías; curva hacia el mar más allá de z=-110. */
 const railX = (z: number) => 4.7 + (z < -110 ? Math.pow(-110 - z, 2) * 0.02 : 0);
 const RAIL_Y = 2.0;
+/** Canal de piedra con carpas: interior de agua (x0..x1, z0..z1). */
+const CANAL = { x0: -23, x1: -0.5, z0: 55, z1: 58, bed: GROUND - 1.7, water: GROUND - 0.75 };
 
 function hash(x: number, z: number) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
 function vnoise(x: number, z: number) {
@@ -72,6 +75,7 @@ export class JapanCoast extends RegionModule {
       const dd = Math.hypot(dx, dz);
       if (dd < p.m) { const k = smooth(p.m, 0, dd); y = y + (p.y - y) * k; }
     }
+    if (x >= CANAL.x0 - 0.01 && x <= CANAL.x1 + 0.01 && z >= CANAL.z0 - 0.8 && z <= CANAL.z1 + 0.8) return CANAL.bed;
     for (const b of BUMPS) {
       const dd = Math.hypot(x - b.x, z - b.z);
       if (dd < b.r) { const k = 1 - dd / b.r; y = Math.max(y, -3 + (b.h + 3) * Math.pow(k, 0.7) + vnoise(x * 0.3, z * 0.3) * 2 * k); }
@@ -104,6 +108,7 @@ export class JapanCoast extends RegionModule {
     if (z < -82 && z > -110 && x < -10) return 'Santuario · Natsumatsuri';
     if (z > -44 && z < -25) return 'Konbini de la esquina';
     if (z <= -44 && z > -125) return x > coastX(z) + 2 ? 'Playa del apeadero' : 'Apeadero costero';
+    if (x > CANAL.x0 - 3 && x < CANAL.x1 + 2 && z > CANAL.z0 - 9 && z < CANAL.z1 + 9) return 'Canal de las carpas';
     if (z > 30) return 'Carretera litoral';
     if (z > 8 && z < 24 && x > coastX(z)) return 'Muelle del ferry';
     return 'Pueblo costero de Shonan';
@@ -116,6 +121,7 @@ export class JapanCoast extends RegionModule {
     this.buildRailway(b);
     this.buildStation(b);
     this.buildTown(b);
+    this.buildCanal(b);
     this.buildKonbini(b);
     this.buildWashitsu(b, ctx);
     this.buildFestival(b);
@@ -521,7 +527,7 @@ export class JapanCoast extends RegionModule {
   }
 
   /* --------------------------------------------------------------- casas del pueblo */
-  house(b: Builder, x: number, z: number, w: number, d: number, floors: number, opts: { wall?: string; roof?: string; woodBase?: boolean; balcony?: boolean; face?: number; roofType?: 'gable' | 'hip' } = {}) {
+  house(b: Builder, x: number, z: number, w: number, d: number, floors: number, opts: { wall?: string; roof?: string; woodBase?: boolean; balcony?: boolean; face?: number; roofType?: 'gable' | 'hip'; lattice?: boolean } = {}) {
     const face = opts.face ?? Math.PI / 2; // por defecto la fachada mira a +X (al mar)
     const g = new THREE.Group(); g.position.set(x, GROUND, z); g.rotation.y = face; b.parent.add(g);
     const fh = 2.9, H = floors * fh;
@@ -552,6 +558,7 @@ export class JapanCoast extends RegionModule {
     for (let f = 0; f < floors; f++) for (let i = 0; i < Math.max(1, Math.floor(w / 2.6)); i++) {
       const wx = -w / 2 + 1.3 + i * 2.6;
       if (f === 0 && i === 0) { b.box(1, 2.1, 0.06, b.col('#4a3a2c'), wx, 0, d / 2 + 0.02, 0, g); continue; } // puerta
+      if (f === 0 && opts.lattice) continue;
       b.plane(1.1, 1.0, winM, wx, f * fh + 1.6, d / 2 + 0.03, 0, g);
       // marco en relieve, alféizar y reja/contraventana
       const frM = b.col('#e8e4da');
@@ -633,6 +640,149 @@ export class JapanCoast extends RegionModule {
       this.flowerPot(b, wx(z) + 2.6, GROUND, z - 2.2, 1.4, i % 2 ? 'hibiscus' : 'hydrangea', hyd[(i + 2) % 3]);
       if (i % 2 === 0) this.flowerPot(b, wx(z) + 2.6, GROUND, z - 1.3, 1.1, 'bougainvillea');
     });
+  }
+
+  /* --------------------------------------------------------------- canal de las carpas */
+  private buildCanal(b: Builder) {
+    const C = CANAL, cx = (C.x0 + C.x1) / 2, L = C.x1 - C.x0;
+    const wallM = b.tex(Tex.ishigaki());
+    const copeM = b.tex(Painted.paving('#b8b2a2', 64));
+    // Lecho de guijarros, muros de mampostería y losas de borde que hacen de paseo
+    b.box(L + 1, 0.2, C.z1 - C.z0 + 0.6, b.tex(Painted.stones('#8f8a7c', 'canalBed')), cx, C.bed - 0.1, (C.z0 + C.z1) / 2, 0, undefined, 1.5);
+    for (const [zw, zc0, zc1] of [[C.z0 - 0.15, C.z0 - 1.65, C.z0 + 0.15], [C.z1 + 0.15, C.z1 - 0.15, C.z1 + 1.65]] as [number, number, number][]) {
+      b.box(L + 0.6, GROUND - C.bed - 0.05, 0.5, wallM, cx, C.bed, zw, 0, undefined, 1.4);
+      b.box(L + 2.4, 0.3, zc1 - zc0, copeM, cx - 0.2, GROUND - 0.24, (zc0 + zc1) / 2, 0, undefined, 1.6);
+      // canto de las losas ligeramente volado sobre el agua
+      b.box(L + 0.6, 0.12, 0.22, b.col('#cfc9b8'), cx, GROUND - 0.06, zw + (zw < (C.z0 + C.z1) / 2 ? 0.28 : -0.28));
+    }
+    // Cabecera este (alcantarilla hacia el mar) y oeste (salto de agua desde la ladera)
+    b.box(1.8, GROUND - C.bed + 0.06, C.z1 - C.z0 + 3.3, copeM, C.x1 + 0.6, C.bed, (C.z0 + C.z1) / 2, 0, undefined, 1.6);
+    b.box(0.2, 0.7, 1.6, b.col('#2a2c30'), C.x1 + 0.0, C.water - 0.55, (C.z0 + C.z1) / 2);
+    b.box(2.4, GROUND - C.bed + 1.0, C.z1 - C.z0 + 3.3, wallM, C.x0 - 1.2, C.bed, (C.z0 + C.z1) / 2, 0, undefined, 1.4);
+    b.box(2.6, 0.18, C.z1 - C.z0 + 3.5, copeM, C.x0 - 1.2, GROUND + 0.96, (C.z0 + C.z1) / 2, 0, undefined, 1.6);
+    // Salto de agua: lámina con franjas animadas y espuma al pie
+    const fallTex = makeTex('canalFall', 64, 128, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      for (let i = 0; i < 40; i++) {
+        const x = (i * 23) % w, a = 0.35 + ((i * 7) % 10) / 16;
+        g.strokeStyle = `rgba(235,250,255,${a})`; g.lineWidth = 1.5 + (i % 3);
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x + Math.sin(i) * 2, h); g.stroke();
+      }
+    });
+    const fallM = new THREE.MeshBasicMaterial({ map: fallTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: '#e8fbff' });
+    const fh = GROUND + 0.55 - C.water;
+    const fall = new THREE.Mesh(new THREE.PlaneGeometry(1.3, fh), fallM);
+    fall.rotation.y = Math.PI / 2; fall.position.set(C.x0 + 0.02, C.water + fh / 2, (C.z0 + C.z1) / 2); b.parent.add(fall);
+    b.box(0.5, 0.14, 1.5, b.col('#9a9488'), C.x0 + 0.1, GROUND + 0.5, (C.z0 + C.z1) / 2); // labio del vertedero
+    const foamM = new THREE.MeshBasicMaterial({ map: Painted.blossoms('hydrangea', ['#ffffff', '#f2fbff', '#e0f6ff', '#ffffff', '#d8f2ff']), transparent: true, depthWrite: false, opacity: 0.85 });
+    const foam = new THREE.Mesh(new THREE.CircleGeometry(1.1, 16), foamM);
+    foam.rotation.x = -Math.PI / 2; foam.scale.set(0.8, 1.2, 1); foam.position.set(C.x0 + 0.7, C.water + 0.03, (C.z0 + C.z1) / 2); b.parent.add(foam);
+    this.updaters.push((_dt, t) => { fallTex.offset.y = (t * 1.6) % 1; foam.rotation.z = t * 0.4; });
+    this.sounds.push({ kind: 'fountain', pos: new THREE.Vector3(C.x0 + 0.5, GROUND, (C.z0 + C.z1) / 2), radius: 9 });
+    // Agua cristalina (modo estanque: cáusticas sin oleaje) dejando ver las carpas
+    const bounds = new THREE.Vector4(C.x0, C.z0, L, C.z1 - C.z0);
+    const wm = createWaterMaterial(bakeDepthTexture(() => -1.6, bounds, 4), bounds, true);
+    wm.uniforms.uPoolAlpha.value = 0.42;
+    this.waterMats.push(wm);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(L, C.z1 - C.z0, 24, 4), wm);
+    water.rotation.x = -Math.PI / 2; water.position.set(cx, C.water, (C.z0 + C.z1) / 2); b.parent.add(water);
+    // Carpas koi de colores
+    const koiCols = ['#ff6a1a', '#ffffff', '#ff3a20', '#ffb030', '#f4f0e8', '#ff7a2a', '#1c1c22'];
+    for (let i = 0; i < 9; i++) this.koi(b, cx + (hash(i, 3) - 0.5) * (L - 3), C.water - 0.22 - hash(i, 5) * 0.2, (C.z0 + C.z1) / 2, (L - 4) / 2, 0.9, koiCols[i % koiCols.length], koiCols[(i + 3) % koiCols.length], i);
+    // Colisiones: no caerse al canal salvo por los puentes
+    const bridges: [number, number][] = [[-11.2, -8.8], [-20.2, -18.8]];
+    let xs = C.x0 - 0.2;
+    for (const [bx0, bx1] of [...bridges].sort((a, c) => a[0] - c[0]).concat([[C.x1 + 0.2, C.x1 + 0.2]])) {
+      if (bx0 > xs) for (const zz of [C.z0 - 0.1, C.z1 + 0.1]) this.colliders.push(rectCollider(xs, bx0, C.bed, GROUND + 1.0, zz - 0.15, zz + 0.15, 'stone', { walkable: false, camera: false }));
+      xs = bx1;
+    }
+    this.colliders.push(rectCollider(C.x0 - 2.4, C.x0, C.bed, GROUND + 1.05, C.z0 - 1.65, C.z1 + 1.65, 'stone'));
+    // Puente de losa de piedra y pasarela de madera
+    const slab = b.box(2.4, 0.26, C.z1 - C.z0 + 1.6, b.tex(Painted.stones('#b0aa9a', 'bridge', false)), -10, GROUND - 0.05, (C.z0 + C.z1) / 2, 0, undefined, 1.4);
+    slab.castShadow = true;
+    this.colliders.push(rectCollider(-11.2, -8.8, C.bed, GROUND + 0.21, C.z0 - 0.4, C.z1 + 0.4, 'stone'));
+    const plank = b.tex(Tex.planks('#8a6a4a'));
+    b.box(1.4, 0.12, C.z1 - C.z0 + 1.4, plank, -19.5, GROUND + 0.02, (C.z0 + C.z1) / 2, 0, undefined, 1);
+    for (const sx of [-1, 1]) {
+      b.box(0.08, 0.7, C.z1 - C.z0 + 1.2, b.tex(Tex.wood('#5a4435', 'rail')), -19.5 + sx * 0.66, GROUND + 0.14, (C.z0 + C.z1) / 2, 0, undefined, 0);
+      for (const pz of [C.z0 - 0.4, (C.z0 + C.z1) / 2, C.z1 + 0.4]) b.box(0.12, 0.8, 0.12, b.tex(Tex.wood('#4a3628', 'beam')), -19.5 + sx * 0.66, GROUND + 0.05, pz);
+      this.colliders.push(rectCollider(-19.5 + sx * 0.66 - 0.06, -19.5 + sx * 0.66 + 0.06, GROUND, GROUND + 0.9, C.z0 - 0.4, C.z1 + 0.4, 'wood', { walkable: false, camera: false }));
+    }
+    this.colliders.push(rectCollider(-20.2, -18.8, C.bed, GROUND + 0.14, C.z0 - 0.4, C.z1 + 0.4, 'wood'));
+    // Machiya de madera oscura a ambas orillas, con celosía koshi en la planta baja
+    const rowS: [number, number][] = [[-19, 6], [-12.5, 6.5], [-5.5, 6]];
+    const rowN: [number, number][] = [[-19.5, 6.5], [-12.2, 6], [-5, 6.5]];
+    const roofs = ['#3a4456', '#2f5fae', '#3a4456'];
+    rowS.forEach(([x, w], i) => this.machiya(b, x, C.z0 - 4.9, w, 5.0, 0, roofs[i]));
+    rowN.forEach(([x, w], i) => this.machiya(b, x, C.z1 + 4.9, w, 5.0, Math.PI, roofs[(i + 1) % 3]));
+    // Vida en el paseo: macetas, hortensias, gato, buzón y bicicleta
+    const hydP = [undefined, ['#8a6ad8', '#a48ae8', '#c4b0f4', '#e0d4ff', '#6f58c0'], ['#d86aa8', '#e88cc0', '#f4b4d8', '#ffd6ea', '#b55a9c']];
+    for (let i = 0; i < 6; i++) {
+      const x = C.x0 + 2.5 + i * 3.6;
+      if (Math.abs(x + 10) < 1.8 || Math.abs(x + 19.5) < 1.4) continue;
+      this.flowerPot(b, x, GROUND + 0.06, i % 2 ? C.z1 + 1.3 : C.z0 - 1.3, 1.2, i % 3 === 1 ? 'hibiscus' : 'hydrangea', hydP[i % 3]);
+    }
+    this.flowerBush(b, -15.6, GROUND + 0.06, C.z0 - 2.0, 0.8, 'hydrangea', hydP[1], 3);
+    this.flowerBush(b, -3.2, GROUND + 0.06, C.z1 + 2.0, 0.8, 'hydrangea', undefined, 3);
+    this.flowerBush(b, -22.6, GROUND + 1.1, C.z1 + 1.0, 0.7, 'bougainvillea', undefined, 2);
+    cat(b, -10.4, GROUND + 0.21, C.z0 + 0.6, 0.6, 'calico', 'sit');
+    cat(b, -16.5, GROUND + 0.06, C.z1 + 1.4, 2.6, 'tux');
+    postbox(b, -8.4, GROUND + 0.06, C.z1 + 1.9, 0);
+    bicycle(b, -14.6, GROUND + 0.18, C.z0 - 1.9, Math.PI / 2, '#d83a2a');
+  }
+
+  /** Carpa koi: cuerpo fusiforme con manchas y cola que ondea; nada a lo largo del canal. */
+  koi(b: Builder, cx: number, y: number, cz: number, rx: number, rz: number, c1: string, c2: string, seed: number) {
+    const tex = makeTex('koi' + c1 + c2, 64, 32, (g, w, h) => {
+      g.fillStyle = c1; g.fillRect(0, 0, w, h);
+      g.fillStyle = c2;
+      for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(((i * 19 + seed * 7) % w), ((i * 11 + seed * 5) % h), 7 + (i % 3) * 3, 5 + (i % 2) * 3, i, 0, 6.28); g.fill(); }
+    });
+    const m = new THREE.MeshLambertMaterial({ map: tex, emissive: new THREE.Color(c1).multiplyScalar(0.3) });
+    const grp = new THREE.Group(); b.parent.add(grp);
+    const body = new THREE.SphereGeometry(1, 12, 8); body.scale(0.09, 0.07, 0.3);
+    grp.add(new THREE.Mesh(body, m));
+    const tailG = new THREE.ConeGeometry(0.1, 0.2, 4); tailG.rotateX(-Math.PI / 2); tailG.scale(1, 0.25, 1); tailG.translate(0, 0, -0.1);
+    const tail = new THREE.Mesh(tailG, m); tail.position.z = -0.28; grp.add(tail);
+    for (const sx of [-1, 1]) { const fin = new THREE.Mesh(new THREE.CircleGeometry(0.06, 6), m); fin.position.set(sx * 0.09, -0.02, 0.08); fin.rotation.set(-Math.PI / 2, 0, sx * 0.6); grp.add(fin); }
+    const sp = 0.12 + (seed % 4) * 0.035, ph = seed * 1.9;
+    const prev = new THREE.Vector3();
+    this.updaters.push((_dt, t) => {
+      const a = t * sp + ph;
+      const x = cx + Math.sin(a) * rx;
+      const z = cz + Math.sin(a * 2.3 + seed) * rz * 0.6;
+      prev.copy(grp.position);
+      grp.position.set(x, y + Math.sin(t * 1.3 + seed) * 0.03, z);
+      const dx = x - prev.x, dz = z - prev.z;
+      if (dx * dx + dz * dz > 1e-7) grp.rotation.y = Math.atan2(dx, dz);
+      tail.rotation.y = Math.sin(t * 7 + seed) * 0.45;
+    });
+  }
+
+  /** Casa tradicional (machiya): planta baja de madera oscura con celosía, planta alta enlucida. */
+  machiya(b: Builder, x: number, z: number, w: number, d: number, face: number, roof: string) {
+    const g = this.house(b, x, z, w, d, 2, { wall: '#efe9dc', woodBase: true, roof, face, lattice: true });
+    const slats: THREE.BufferGeometry[] = [];
+    for (let lx = -w / 2 + 0.3; lx < w / 2 - 0.25; lx += 0.13) {
+      if (lx > -w / 2 + 0.75 && lx < -w / 2 + 1.85) continue; // puerta
+      const sg = new THREE.BoxGeometry(0.05, 1.85, 0.06); sg.translate(lx, 0.65 + 0.925, d / 2 + 0.07); slats.push(sg);
+    }
+    for (const hy of [0.68, 2.48]) { const rg = new THREE.BoxGeometry(w - 0.4, 0.07, 0.1); rg.translate(0, hy, d / 2 + 0.08); slats.push(rg); }
+    b.mesh(mergeGeos(slats), b.tex(Tex.wood('#3b2a20', 'koshi')), 0, 0, 0, 0, g, 0.15);
+    // noren azul en la puerta
+    const noren = makeTex('noren', 64, 32, (gg, ww, hh) => {
+      gg.fillStyle = '#1f3f7a'; gg.fillRect(0, 0, ww, hh);
+      gg.fillStyle = '#f4f0e6'; gg.beginPath(); gg.arc(ww / 2, hh * 0.45, 7, 0, 6.28); gg.fill();
+      gg.fillStyle = '#1f3f7a'; gg.beginPath(); gg.arc(ww / 2, hh * 0.45, 4, 0, 6.28); gg.fill();
+      gg.clearRect(ww / 3 - 1, hh * 0.25, 2, hh); gg.clearRect(ww * 2 / 3 - 1, hh * 0.25, 2, hh);
+    }, false);
+    const nm = b.mat('noren', { map: noren, side: THREE.DoubleSide, alphaTest: 0.5 });
+    const np = new THREE.PlaneGeometry(1.1, 0.75); np.translate(-w / 2 + 1.3, 1.75, d / 2 + 0.35);
+    b.mesh(np, nm, 0, 0, 0, 0, g, 0.05);
+    // farol de papel junto a la puerta
+    const lamp = new THREE.CylinderGeometry(0.14, 0.14, 0.34, 10); lamp.translate(-w / 2 + 2.15, 2.0, d / 2 + 0.3);
+    b.mesh(lamp, b.glow('canalLamp', Painted.stucco('#fff2d8'), '#ffcf80', 0.1, 0.6, 1.1), 0, 0, 0, 0, g, 0.05);
+    return g;
   }
 
   /* --------------------------------------------------------------- konbini */
@@ -1091,7 +1241,7 @@ export class JapanCoast extends RegionModule {
       if (y > 3) trees.add(x, y, z, 1.2 + (i % 3) * 0.3);
     }
     // Árboles del pueblo y del santuario
-    for (const [x, z, s] of [[-31, -86, 1.6], [-31, -106, 1.7], [-44, -103, 1.8], [-44, -88, 1.9], [-24, -44, 1.3], [-22, -26, 1.4], [-28, -6, 1.5], [-12, 60, 1.4], [-14, 30, 1.3], [-25, 0, 1.2]] as [number, number, number][]) {
+    for (const [x, z, s] of [[-31, -86, 1.6], [-31, -106, 1.7], [-44, -103, 1.8], [-44, -88, 1.9], [-24, -44, 1.3], [-22, -26, 1.4], [-28, -6, 1.5], [-14, 30, 1.3], [-25, 0, 1.2]] as [number, number, number][]) {
       trees.add(x, this.terrainHeight(x, z), z, s);
     }
     trees.build(b);

@@ -173,7 +173,7 @@ function buildCharacter() {
   const skin = lam('#f3c6a0'), shirt = lam('#ffffff', shirtTexture()), sleeve = lam('#ffffff', sleeveTexture());
   const shorts = new THREE.MeshLambertMaterial({ color: '#ffffff', map: shortsTexture(), side: THREE.DoubleSide }),
     shortsLeg = new THREE.MeshLambertMaterial({ color: '#ffffff', map: shortsLegTexture(), side: THREE.DoubleSide }), hair = lam('#5a3420', undefined, true), hairHi = lam('#7a4a2a', undefined, true), hairSoft = lam('#ffffff', hairTexture());
-  const shoe = lam('#ffffff', shoeTexture()), sole = lam('#f6f6f2'), soleLine = lam('#c8202a'), sock = lam('#f8f8f8'), band = lam('#f2f6fa');
+  const shoe = lam('#ffffff', shoeTexture()), sole = lam('#f6f6f2'), soleLine = lam('#c8202a'), sock = lam('#f8f8f8'), band = lam('#dde5ee');
   const mk = (geo: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, y, z); mesh.castShadow = false; mesh.receiveShadow = true; parent.add(mesh); return mesh;
   };
@@ -255,7 +255,7 @@ function buildCharacter() {
     [0.05, 0.56, 0.0, -0.3, 0, -0.2, 0.18, 0.07], [-0.06, 0.56, -0.01, -0.35, 0, 0.3, 0.17, 0.07],
   ];
   // Capas de mechones hacia atrás, superpuestas como tejas (de arriba a la nuca)
-  const rows: [number, number, number, number, number][] = [[0.52, -0.02, -1.0, 0.3, 3], [0.44, -0.14, -1.45, 0.3, 5], [0.33, -0.2, -1.95, 0.26, 5], [0.22, -0.2, -2.45, 0.2, 4]];
+  const rows: [number, number, number, number, number][] = [[0.55, -0.05, -1.75, 0.3, 3], [0.47, -0.14, -2.25, 0.3, 5], [0.37, -0.2, -2.6, 0.27, 5], [0.26, -0.22, -2.85, 0.21, 4]];
   for (const [y, z, rx, len, n] of rows) for (let k = 0; k < n; k++) {
     const t = n === 1 ? 0 : k / (n - 1) - 0.5;
     strands.push([t * 0.34, y, z + Math.abs(t) * 0.06, rx, t * 0.5, -t * 1.5, len * (1 - Math.abs(t) * 0.35), 0.09]);

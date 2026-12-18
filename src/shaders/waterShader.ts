@@ -22,6 +22,7 @@ export function createWaterMaterial(depthTex: THREE.Texture, bounds: THREE.Vecto
       uFogColor: { value: new THREE.Color('#8AB8E6') },
       uFogDensity: { value: 0.004 },
       uPool: { value: pool ? 1 : 0 },
+      uPoolAlpha: { value: 0.82 },
       uWaveAmp: { value: pool ? 0.02 : 0.12 },
     },
     vertexShader: /* glsl */ `
@@ -44,7 +45,7 @@ export function createWaterMaterial(depthTex: THREE.Texture, bounds: THREE.Vecto
       uniform float uTime; uniform sampler2D uDepthTex; uniform vec4 uBounds;
       uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uFoam;
       uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSparkle;
-      uniform vec3 uFogColor; uniform float uFogDensity; uniform float uPool;
+      uniform vec3 uFogColor; uniform float uFogDensity; uniform float uPool; uniform float uPoolAlpha;
       varying vec3 vWorld; varying vec3 vNormalW;
 
       vec2 hash2(vec2 p){ p = vec2(dot(p,vec2(127.1,311.7)), dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
@@ -125,7 +126,7 @@ export function createWaterMaterial(depthTex: THREE.Texture, bounds: THREE.Vecto
 
         float alpha = mix(0.55, 0.97, smoothstep(0.0, 3.0, depth));
         alpha = max(alpha, max(foam, clamp(glint,0.0,1.0)));
-        if(uPool > 0.5) alpha = 0.82;
+        if(uPool > 0.5) alpha = max(uPoolAlpha, clamp(glint,0.0,1.0));
 
         float dist = length(cameraPosition - vWorld);
         float f = 1.0 - exp(-pow(uFogDensity*dist, 2.0));
