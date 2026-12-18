@@ -221,6 +221,8 @@ function buildCharacter() {
   /* ---- pelo: casquete facetado + mechones angulares superpuestos ---- */
   const cap = mk(new THREE.IcosahedronGeometry(0.245, 1), hair, head, 0, 0.31, -0.035);
   cap.scale.set(1.0, 0.9, 1.03);
+  // coronilla: tapa la parte alta de la cabeza que asomaba entre los mechones
+  const crown = mk(new THREE.IcosahedronGeometry(0.17, 1), hair, head, 0, 0.43, 0.0); crown.scale.set(1.15, 0.85, 1.15);
   // nuca cubierta de pelo
   const nape = mk(new THREE.IcosahedronGeometry(0.2, 1), hair, head, 0, 0.24, -0.075); nape.scale.set(1.12, 0.95, 0.95);
   const strand = (len: number, w: number) => {
