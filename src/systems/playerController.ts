@@ -113,6 +113,19 @@ function shortsTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+/** Pernera: tela lisa con dobladillo y una franja azul cielo solo en u = 0.25 (se orienta hacia fuera). */
+function shortsLegTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d')!;
+  const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#303c56'); gr.addColorStop(1, '#1e2638');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+  g.setLineDash([3, 3]); g.strokeStyle = 'rgba(160,180,220,0.45)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, 112); g.lineTo(256, 112); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = 'rgba(120,140,190,0.22)'; g.lineWidth = 6; g.beginPath(); g.moveTo(150, 30); g.lineTo(170, 100); g.stroke(); // pliegue
+  g.fillStyle = '#62b4f0'; g.fillRect(60, 0, 8, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
 /** Zapatilla roja con cordones blancos, logotipo curvo y costuras. */
 function shoeTexture() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
@@ -146,10 +159,10 @@ function blobShadow() {
 }
 
 /** Torno de 10 lados a partir de un perfil [radio, altura]. */
-function lathe(profile: [number, number][], segs = 10) {
+function lathe(profile: [number, number][], segs = 10, phiStart = 0) {
   // las normales salen hacia fuera solo si el perfil va de abajo arriba
   const pts = profile[0][1] > profile[profile.length - 1][1] ? [...profile].reverse() : profile;
-  return new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segs);
+  return new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segs, phiStart);
 }
 
 /** Protagonista original de verano: modelo estilizado de polígonos medios al estilo PS2. */
@@ -158,7 +171,8 @@ function buildCharacter() {
   const body = new THREE.Group(); root.add(body);
   const lam = (c: string, map?: THREE.Texture, flat = false) => new THREE.MeshLambertMaterial({ color: c, map: map ?? null, flatShading: flat });
   const skin = lam('#f3c6a0'), shirt = lam('#ffffff', shirtTexture()), sleeve = lam('#ffffff', sleeveTexture());
-  const shorts = lam('#ffffff', shortsTexture()), hair = lam('#5a3420', undefined, true), hairHi = lam('#7a4a2a', undefined, true);
+  const shorts = new THREE.MeshLambertMaterial({ color: '#ffffff', map: shortsTexture(), side: THREE.DoubleSide }),
+    shortsLeg = new THREE.MeshLambertMaterial({ color: '#ffffff', map: shortsLegTexture(), side: THREE.DoubleSide }), hair = lam('#5a3420', undefined, true), hairHi = lam('#7a4a2a', undefined, true);
   const shoe = lam('#ffffff', shoeTexture()), sole = lam('#f6f6f2'), soleLine = lam('#c8202a'), sock = lam('#f8f8f8'), band = lam('#f2f6fa');
   const mk = (geo: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, y, z); mesh.castShadow = false; mesh.receiveShadow = true; parent.add(mesh); return mesh;
@@ -169,8 +183,8 @@ function buildCharacter() {
     const leg = new THREE.Group(); leg.position.set(0.105 * s, 0.68, 0); body.add(leg);
     mk(lathe([[0.0, -0.3], [0.068, -0.3], [0.076, -0.22], [0.084, -0.1], [0.086, 0.0], [0.0, 0.02]]), skin, leg, 0, 0, 0);
     // pernera acampanada con dobladillo
-    mk(lathe([[0.112, 0.06], [0.118, -0.02], [0.128, -0.14], [0.142, -0.25], [0.136, -0.265], [0.12, -0.25]], 12), shorts, leg, 0, 0, 0)
-      .material = shorts;
+    mk(lathe([[0.112, 0.06], [0.118, -0.02], [0.128, -0.14], [0.142, -0.25], [0.136, -0.265], [0.12, -0.25]], 12, s < 0 ? Math.PI : 0), shortsLeg, leg, 0, 0, 0)
+      .scale.set(1, 1, 1.3);
     const shin = new THREE.Group(); shin.position.set(0, -0.29, 0); leg.add(shin);
     mk(lathe([[0.0, -0.27], [0.044, -0.27], [0.05, -0.22], [0.066, -0.12], [0.06, -0.03], [0.064, 0.02], [0.0, 0.03]]), skin, shin, 0, 0, 0);
     mk(lathe([[0.052, -0.3], [0.052, -0.24], [0.047, -0.23]]), sock, shin, 0, 0, 0);
@@ -205,11 +219,13 @@ function buildCharacter() {
   }
   /* ---- torso cónico con cintura marcada ---- */
   const torso = mk(lathe([
-    [0.0, 0.6], [0.152, 0.6], [0.158, 0.66], [0.15, 0.74], [0.17, 0.84], [0.198, 0.93], [0.205, 0.98], [0.17, 1.03], [0.1, 1.06], [0.075, 1.07], [0.0, 1.07],
-  ], 14), shirt, body, 0, 0, 0);
+    [0.0, 0.68], [0.15, 0.68], [0.15, 0.74], [0.17, 0.84], [0.198, 0.93], [0.205, 0.98], [0.17, 1.03], [0.1, 1.06], [0.075, 1.07], [0.0, 1.07],
+  ], 14, Math.PI), shirt, body, 0, 0, 0);
   torso.scale.set(1, 1, 0.74);
+  (shirt.map as THREE.Texture).offset.x = 0.5;
   // cadera / cintura del pantalón
-  mk(lathe([[0.0, 0.54], [0.15, 0.54], [0.162, 0.6], [0.16, 0.66], [0.0, 0.66]], 14), shorts, body, 0, 0, 0).scale.set(1, 1, 0.78);
+  // cadera del pantalón: una sola pieza desde la cintura hasta la entrepierna
+  mk(lathe([[0.0, 0.55], [0.1, 0.552], [0.15, 0.575], [0.168, 0.62], [0.168, 0.67], [0.16, 0.735], [0.0, 0.74]], 16), shorts, body, 0, 0, 0).scale.set(1, 1, 0.62);
   /* ---- cuello y cabeza ---- */
   const head = new THREE.Group(); head.position.set(0, 1.06, 0); body.add(head);
   mk(lathe([[0.0, -0.02], [0.058, -0.02], [0.052, 0.06], [0.056, 0.11], [0.0, 0.12]], 10), skin, head, 0, 0, 0);
@@ -444,7 +460,7 @@ export class PlayerController {
     const sp = speed / WALK;
     if (sitting) {
       c.legs.forEach((l) => { l.rotation.x = -1.45; }); c.shins.forEach((sh) => { sh.rotation.x = 1.35; });
-      c.arms.forEach((a, i) => { a.rotation.x = -0.5; a.rotation.z = i ? -0.1 : 0.1; });
+      c.arms.forEach((a, i) => { a.rotation.x = -0.5; a.rotation.z = i ? 0.1 : -0.1; });
       c.body.position.y = -0.58; c.body.rotation.z = 0;
       c.head.rotation.x = Math.sin(t * 0.5) * 0.04 - 0.05;
       return;
@@ -463,8 +479,8 @@ export class PlayerController {
     c.shins[0].rotation.x = Math.max(0, -s) * amp * 1.3 + 0.05; c.shins[1].rotation.x = Math.max(0, s) * amp * 1.3 + 0.05;
     c.forearms.forEach((f) => { f.rotation.x = -0.25 - Math.min(1, sp) * 0.7; });
     if (this.swimming) { c.arms[0].rotation.x = -2.4 + s * 0.8; c.arms[1].rotation.x = -2.4 - s * 0.8; }
-    c.arms.forEach((a, i) => { a.rotation.z = (i ? -1 : 1) * 0.06; });
-    if (!this.grounded && !this.swimming) { c.legs[0].rotation.x = -0.5; c.legs[1].rotation.x = 0.3; c.arms.forEach((a) => (a.rotation.z = (a === c.arms[0] ? 1 : -1) * 0.6)); }
+    c.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * 0.07; });
+    if (!this.grounded && !this.swimming) { c.legs[0].rotation.x = -0.5; c.legs[1].rotation.x = 0.3; c.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * 0.55; a.rotation.x = -0.35; }); c.forearms.forEach((f) => { f.rotation.x = -0.6; }); c.shins[0].rotation.x = 0.7; c.shins[1].rotation.x = 0.25; }
     // respiración en reposo + rebote al andar
     const breathe = Math.sin(t * 1.8) * 0.012;
     this.bob = Math.abs(Math.sin(this.stepPhase)) * 0.05 * Math.min(1, sp);
