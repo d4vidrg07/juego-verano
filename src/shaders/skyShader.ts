@@ -53,7 +53,7 @@ export function createSkyMaterial() {
         // Sol / luna
         float sd = dot(d, normalize(uSunDir));
         float disc = smoothstep(0.9993 - 0.0006*uSunSize, 0.9996 - 0.0006*uSunSize, sd);
-        col += uSunColor * (disc * 3.0 + pow(max(sd,0.0), 280.0)*0.9 + pow(max(sd,0.0), 9.0)*0.18*(1.0-uMoon));
+        col += uSunColor * (disc * 3.0 + pow(max(sd,0.0), 280.0)*0.9 + pow(max(sd,0.0), 9.0)*0.22*(1.0-uMoon) + pow(max(sd,0.0), 2.5)*0.12*(1.0-uMoon));
 
         // Nubes FBM: cumbres blancas, base azul grisácea
         if(d.y > 0.0){

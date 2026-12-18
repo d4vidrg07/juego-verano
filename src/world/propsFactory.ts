@@ -467,6 +467,57 @@ export function laundryLine(b: Builder, a: THREE.Vector3, c: THREE.Vector3, n: n
   b.region.updaters.push((_dt, t) => pieces.forEach((m, i) => { m.rotation.x = Math.sin(t * 1.6 + i * 1.3) * 0.18 + 0.08; }));
 }
 
+/** Gato dormido o sentado, de pelaje pintado (calicó, atigrado o blanco y negro). */
+export function cat(b: Builder, x: number, y: number, z: number, ry: number, coat: 'calico' | 'tabby' | 'tux' = 'calico', pose: 'sleep' | 'sit' = 'sleep') {
+  const fur = makeTex('catFur' + coat, 64, 64, (g, w, h) => {
+    const base = coat === 'tux' ? '#2a2a2e' : coat === 'tabby' ? '#e0a050' : '#f6f2ea';
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    const r = (i: number) => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+    if (coat === 'calico') for (let i = 0; i < 7; i++) { g.fillStyle = i % 2 ? '#e8902e' : '#2e2a28'; g.beginPath(); g.ellipse(r(i) * w, r(i + 9) * h, 8 + r(i + 3) * 10, 6 + r(i + 5) * 8, r(i) * 3, 0, 6.28); g.fill(); }
+    if (coat === 'tabby') { g.strokeStyle = '#b86a28'; g.lineWidth = 3; for (let x = 0; x < w; x += 8) { g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 4, h / 2, x, h); g.stroke(); } }
+    if (coat === 'tux') { g.fillStyle = '#f4f2ee'; g.fillRect(0, h * 0.6, w, h * 0.4); }
+  }, false);
+  const m = b.tex(fur);
+  const grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = ry; b.parent.add(grp);
+  const ball = (rx: number, ryy: number, rz: number, px: number, py: number, pz: number) => {
+    const g = new THREE.SphereGeometry(1, 12, 9); g.scale(rx, ryy, rz);
+    return b.mesh(g, m, px, py, pz, 0, grp, 0.35);
+  };
+  let tail: THREE.Mesh;
+  if (pose === 'sleep') {
+    ball(0.2, 0.13, 0.3, 0, 0.12, 0);
+    ball(0.12, 0.1, 0.11, 0.06, 0.14, 0.26);
+    for (const sx of [-1, 1]) { const e = new THREE.ConeGeometry(0.04, 0.08, 4); const em = b.mesh(e, m, 0.06 + sx * 0.06, 0.25, 0.26, 0, grp); em.rotation.z = -sx * 0.3; }
+    const tg = new THREE.TorusGeometry(0.2, 0.035, 6, 12, Math.PI * 1.1); tg.rotateX(Math.PI / 2);
+    tail = b.mesh(tg, m, 0, 0.05, 0, 0, grp);
+  } else {
+    ball(0.13, 0.17, 0.16, 0, 0.16, 0);
+    ball(0.11, 0.1, 0.1, 0, 0.38, 0.06);
+    for (const sx of [-1, 1]) { const e = new THREE.ConeGeometry(0.04, 0.09, 4); const em = b.mesh(e, m, sx * 0.06, 0.49, 0.06, 0, grp); em.rotation.z = -sx * 0.25; }
+    for (const sx of [-1, 1]) ball(0.035, 0.09, 0.035, sx * 0.06, 0.08, 0.11);
+    const tg = new THREE.TorusGeometry(0.16, 0.03, 6, 10, Math.PI * 0.9); tg.rotateX(Math.PI / 2);
+    tail = b.mesh(tg, m, 0, 0.03, -0.05, 0, grp);
+  }
+  const off = x * 3.1;
+  b.region.updaters.push((_dt, t) => { tail.rotation.y = Math.sin(t * 1.1 + off) * 0.25; });
+  return grp;
+}
+
+/** Buzón cilíndrico rojo de estilo japonés clásico. */
+export function postbox(b: Builder, x: number, y: number, z: number, ry: number) {
+  const red = b.col('#d8241c');
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; b.parent.add(g);
+  b.cyl(0.26, 0.26, 1.1, red, 0, 0, 0, 14, g);
+  const top = new THREE.SphereGeometry(0.3, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  b.mesh(top, red, 0, 1.1, 0, 0, g);
+  b.cyl(0.31, 0.31, 0.06, red, 0, 1.08, 0, 14, g);
+  b.box(0.26, 0.04, 0.05, b.col('#2a1a18'), 0, 0.85, 0.26, 0, g);
+  b.box(0.18, 0.12, 0.02, b.col('#f4f0e6'), 0, 0.55, 0.265, 0, g);
+  b.cyl(0.3, 0.3, 0.08, b.col('#3a3a3a'), 0, 0, 0, 14, g);
+  b.solid(x, z, 0.6, 0.6, y, y + 1.3, 0, 'concrete', false);
+  return g;
+}
+
 /** Peces pequeños nadando en círculo dentro de un rectángulo (tanques, estanques, cubetas). */
 export function fishSchool(b: Builder, cx: number, y: number, cz: number, rx: number, rz: number, n: number, color = '#ff7a1a') {
   const body = new THREE.ConeGeometry(0.06, 0.22, 4); body.rotateX(Math.PI / 2);

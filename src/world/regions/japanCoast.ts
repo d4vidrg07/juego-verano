@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RegionContext, RegionModule } from '../regionManager';
-import { Builder, TreeBatch, addAO, bushCards, bushMaterial, leafCardCluster, leafMaterial, mergeGeos, bicycle, fishSchool, guardrail, gulls, loneFigure, powerPole, vendingMachine, ferry } from '../propsFactory';
+import { Builder, TreeBatch, addAO, bushCards, bushMaterial, leafCardCluster, leafMaterial, mergeGeos, bicycle, cat, postbox, laundryLine, fishSchool, guardrail, gulls, loneFigure, powerPole, vendingMachine, ferry } from '../propsFactory';
 import { Tex, makeTex, Painted } from '../../textures/proceduralTextures';
 import { createSplatMaterial } from '../../shaders/splatMaterial';
 import { Collider, Surface, rectCollider } from '../worldTypes';
@@ -301,24 +301,61 @@ export class JapanCoast extends RegionModule {
   }
 
   private buildTrain(b: Builder) {
-    const side = makeTex('trainSide', 256, 64, (g, w, h) => {
-      g.fillStyle = '#2F4F38'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#F2E2A2'; g.fillRect(0, 38, w, 8);
-      g.fillStyle = '#1c2a30';
-      for (let x = 14; x < w - 10; x += 30) g.fillRect(x, 12, 22, 20);
-      g.fillStyle = '#8fb3c9'; for (let x = 15; x < w - 10; x += 30) g.fillRect(x + 1, 13, 9, 8);
-      g.fillStyle = '#25402e'; g.fillRect(60, 8, 18, 52); g.fillRect(180, 8, 18, 52);
-      g.fillStyle = '#c9d4dd'; g.fillRect(62, 12, 14, 18); g.fillRect(182, 12, 14, 18);
+    // Tren local de dos tonos (crema arriba, verde abajo) con ventanas de marco plateado
+    const side = makeTex('trainSide2', 512, 128, (g, w, h) => {
+      g.fillStyle = '#efe5c2'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#2f6b45'; g.fillRect(0, h * 0.62, w, h * 0.38);
+      g.fillStyle = '#efe5c2'; g.fillRect(0, h * 0.7, w, 4);
+      g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(0, h * 0.62, w, 2);
+      g.fillStyle = '#c9c1a0'; g.fillRect(0, 0, w, 5); // canalón
+      const glass = (x: number, y: number, ww: number, hh: number) => {
+        g.fillStyle = '#b8bec4'; g.beginPath(); g.roundRect(x - 2.5, y - 2.5, ww + 5, hh + 5, 5); g.fill();
+        const gr = g.createLinearGradient(x, y, x + ww * 0.4, y + hh);
+        gr.addColorStop(0, '#cfe8fa'); gr.addColorStop(0.4, '#4f86b8'); gr.addColorStop(1, '#1a3554');
+        g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, ww, hh, 4); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(x + ww * 0.2, y + hh - 3); g.lineTo(x + ww * 0.55, y + 3); g.stroke();
+        g.fillStyle = '#9aa2aa'; g.fillRect(x, y + hh * 0.42, ww, 2); // travesaño
+      };
+      const doors = [60, 236, 412];
+      for (const dx of doors) {
+        g.fillStyle = 'rgba(40,50,40,0.45)'; g.fillRect(dx - 1, 10, 38, h - 14);
+        g.fillStyle = '#e6dcb8'; g.fillRect(dx, 11, 17, h - 16); g.fillRect(dx + 19, 11, 17, h - 16);
+        g.fillStyle = '#2f6b45'; g.fillRect(dx, h * 0.62, 17, h * 0.38 - 5); g.fillRect(dx + 19, h * 0.62, 17, h * 0.38 - 5);
+        glass(dx + 3, 18, 11, 38); glass(dx + 22, 18, 11, 38);
+      }
+      for (let x = 8; x < w - 30; x += 44) {
+        if (doors.some((d) => x + 38 > d - 4 && x < d + 40)) continue;
+        glass(x + 4, 22, 34, 40);
+      }
+      // costuras y remaches
+      g.fillStyle = 'rgba(60,50,30,0.25)';
+      for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 1, h);
     }, false);
-    const front = makeTex('trainFront', 64, 64, (g, w, h) => {
-      g.fillStyle = '#2F4F38'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#F2E2A2'; g.fillRect(0, 38, w, 8);
-      g.fillStyle = '#1c2a30'; g.fillRect(6, 10, 22, 22); g.fillRect(36, 10, 22, 22);
-      g.fillStyle = '#fff4c0'; g.fillRect(8, 48, 8, 5); g.fillRect(48, 48, 8, 5);
+    const front = makeTex('trainFront2', 128, 128, (g, w, h) => {
+      g.fillStyle = '#efe5c2'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#2f6b45'; g.fillRect(0, h * 0.62, w, h * 0.38);
+      g.fillStyle = '#efe5c2'; g.fillRect(0, h * 0.7, w, 4);
+      // indicador de destino (sin texto legible)
+      g.fillStyle = '#1b1d22'; g.fillRect(34, 6, 60, 14);
+      g.fillStyle = '#ffb44a'; for (let i = 0; i < 6; i++) g.fillRect(40 + i * 9, 10, 6, 6);
+      for (const x of [8, 68]) {
+        g.fillStyle = '#9aa2aa'; g.beginPath(); g.roundRect(x - 3, 24, 58, 50, 8); g.fill();
+        const gr = g.createLinearGradient(x, 26, x + 30, 74);
+        gr.addColorStop(0, '#d8eefc'); gr.addColorStop(0.45, '#4f86b8'); gr.addColorStop(1, '#14304e');
+        g.fillStyle = gr; g.beginPath(); g.roundRect(x, 27, 52, 44, 6); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 10, 66); g.lineTo(x + 30, 32); g.stroke();
+      }
+      for (const x of [20, 108]) {
+        g.fillStyle = '#d0d4d8'; g.beginPath(); g.arc(x, 96, 9, 0, 6.28); g.fill();
+        g.fillStyle = '#fff6d0'; g.beginPath(); g.arc(x, 96, 6, 0, 6.28); g.fill();
+        g.fillStyle = '#d8302a'; g.fillRect(x - 5, 110, 10, 5);
+      }
+      g.fillStyle = '#c8ccd0'; g.fillRect(52, 100, 24, 10);
     }, false);
     const sideM = new THREE.MeshLambertMaterial({ map: side, vertexColors: true });
     const frontM = new THREE.MeshLambertMaterial({ map: front, vertexColors: true });
-    const roofM = b.col('#9aa0a6'), under = b.col('#1d2126');
+    const roofM = b.col('#a4aab0'), under = b.col('#1d2126'), metal = b.col('#6c737a');
     const group = new THREE.Group(); b.parent.add(group);
     const cars: THREE.Group[] = []; const colliders: Collider[] = [];
     for (let i = 0; i < 2; i++) {
@@ -327,10 +364,37 @@ export class JapanCoast extends RegionModule {
       const mats = [sideM, sideM, roofM, under, frontM, frontM];
       addAO(body, 0.2);
       const m = new THREE.Mesh(body, mats); m.position.y = 0.8 + 1.45; m.castShadow = m.receiveShadow = true; car.add(m);
-      const roof = new THREE.Mesh(addAO(new THREE.CylinderGeometry(1.4, 1.4, 15.2, 10, 1, false, -Math.PI / 2, Math.PI)), roofM);
+      const roof = new THREE.Mesh(addAO(new THREE.CylinderGeometry(1.4, 1.4, 15.2, 14, 1, false, -Math.PI / 2, Math.PI)), roofM);
       roof.rotation.x = -Math.PI / 2; roof.scale.set(1, 1, 0.25); roof.position.y = 3.68; roof.castShadow = true; car.add(roof);
-      const pant = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 0.12), under); pant.position.set(0, 4.15, 3); car.add(pant);
-      for (const bz of [-5.5, 5.5]) { const bg = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 2.6), under); bg.position.set(0, 0.55, bz); car.add(bg); }
+      // faldón bajo la caja y canalones laterales
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 13.6), under); skirt.position.set(0, 0.65, 0); car.add(skirt);
+      for (const sx of [-1, 1]) { const gt = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 15.2), roofM); gt.position.set(sx * 1.42, 3.72, 0); car.add(gt); }
+      // equipos de aire acondicionado sobre el techo
+      for (const az of [-4, 4]) {
+        const ac = new THREE.Mesh(addAO(new THREE.BoxGeometry(1.5, 0.32, 2.6), 0.3), b.col('#c6cbd0')); ac.position.set(0, 4.0, az); ac.castShadow = true; car.add(ac);
+        for (let k = -1; k <= 1; k++) { const fin = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.12), metal); fin.position.set(0, 4.17, az + k * 0.7); car.add(fin); }
+      }
+      // pantógrafo en rombo (solo en el primer coche)
+      if (i === 0) {
+        const pg = new THREE.Group(); pg.position.set(0, 4.05, 1); car.add(pg);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 1.6), metal); pg.add(base);
+        for (const sz of [-1, 1]) for (const up of [0, 1]) {
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.95), metal);
+          arm.position.set(0, 0.28 + up * 0.5, sz * (up ? 0.32 : 0.32));
+          arm.rotation.x = (up ? -1 : 1) * sz * 0.85; pg.add(arm);
+        }
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 0.12), metal); shoe.position.y = 0.95; pg.add(shoe);
+      }
+      // bogies con ruedas
+      for (const bz of [-5.5, 5.5]) {
+        const bg = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.45, 2.6), under); bg.position.set(0, 0.6, bz); car.add(bg);
+        for (const wz of [-0.85, 0.85]) for (const sx of [-1, 1]) {
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 12), metal);
+          wh.rotation.z = Math.PI / 2; wh.position.set(sx * 0.72, 0.42, bz + wz); car.add(wh);
+        }
+      }
+      // enganche
+      const cp = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.25, 0.6), metal); cp.position.set(0, 0.95, i === 0 ? 7.8 : -7.8); car.add(cp);
       cars.push(car);
       const c = rectCollider(0, 0, 0, 0, 0, 0, 'concrete', { walkable: false });
       colliders.push(c); this.colliders.push(c);
@@ -487,6 +551,9 @@ export class JapanCoast extends RegionModule {
       for (const sx of [-1, 1]) b.box(0.08, 1.06, 0.12, frM, wx + sx * 0.59, f * fh + 1.06, d / 2 + 0.05, 0, g);
       if (f > 0 && (i + f) % 2 === 0) for (let k = 0; k < 5; k++) b.box(0.03, 0.5, 0.03, b.col('#6a6e74'), wx - 0.5 + k * 0.25, f * fh + 1.12, d / 2 + 0.18, 0, g);
     }
+    if (opts.balcony && face === Math.PI / 2) {
+      laundryLine(b, new THREE.Vector3(x + d / 2 + 0.85, GROUND + fh + 1.75, z + w * 0.33), new THREE.Vector3(x + d / 2 + 0.85, GROUND + fh + 1.75, z - w * 0.33), 6, Math.round(Math.abs(z)));
+    }
     if (opts.balcony) {
       b.box(w * 0.7, 0.12, 1.0, woodM, 0, fh + 0.05, d / 2 + 0.5, 0, g);
       for (let i = 0; i <= 6; i++) b.box(0.06, 0.9, 0.06, woodM, -w * 0.35 + i * (w * 0.7) / 6, fh + 0.1, d / 2 + 0.95, 0, g);
@@ -540,6 +607,13 @@ export class JapanCoast extends RegionModule {
       if (z % 2 === 0) this.flowerBush(b, wx(z) + 2.4, GROUND + 0.9, z + 0.8, 0.6, 'bougainvillea', undefined, 2);
       else this.flowerBush(b, wx(z) + 2.4, GROUND + 0.9, z - 0.6, 0.55, 'hydrangea', undefined, 2);
     }
+    // Gatos tomando el sol sobre los muretes y en los portales, y buzón rojo
+    cat(b, wx(-100) + 2.5, GROUND + 0.88, -100.5, 0.4, 'calico');
+    cat(b, wx(30) + 2.5, GROUND + 0.88, 29, 2.2, 'tabby', 'sit');
+    cat(b, wx(64) + 2.5, GROUND + 0.88, 64.6, -0.8, 'tux');
+    cat(b, wx(-58) + 2.9, GROUND + 0.02, -60.2, 1.9, 'tabby');
+    cat(b, -0.6, GROUND + 0.95, -52, Math.PI, 'calico', 'sit');
+    postbox(b, wx(-46) + 2.6, GROUND, -43.2, Math.PI / 2);
     // arbustos al pie de las casas
     const kinds = ['hydrangea', 'hibiscus', 'hydrangea', 'bougainvillea'] as const;
     const hyd = [undefined, ['#d86aa8', '#e88cc0', '#f4b4d8', '#ffd6ea', '#b55a9c'], ['#8a6ad8', '#a48ae8', '#c4b0f4', '#e0d4ff', '#6f58c0']];

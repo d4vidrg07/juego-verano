@@ -16,7 +16,7 @@ interface Preset {
 export const PRESETS: Preset[] = [
   {
     name: 'Día', top: '#0526C4', horizon: '#62B8FF', cloudLit: '#F5F9FF', cloudShade: '#6F92D6',
-    sun: [0.5, 0.78, 0.38], sunColor: '#fff0d2', sunIntensity: 2.5, sunSize: 1, moon: 0,
+    sun: [0.55, 0.6, 0.45], sunColor: '#fff0d2', sunIntensity: 2.5, sunSize: 1, moon: 0,
     hemiSky: '#a9d0ff', hemiGround: '#7d7f96', hemiIntensity: 1.75,
     fog: '#9cc6f0', fogDensity: 0.0026, shallow: '#2CE4F4', deep: '#0739A6', foam: '#F2FCFF', sparkle: 1,
     stars: 0, lights: 'day', cumulus: '#e4eaf4',
